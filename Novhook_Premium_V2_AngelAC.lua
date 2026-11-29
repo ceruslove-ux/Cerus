@@ -3974,16 +3974,44 @@ getgenv().VoidDarkAmbience = true
 getgenv().VoidDesync = true
 getgenv().OrbitDesync = true
 
+VoidSpamGroup:AddLabel('— Baiting (OOB 낙사) —')
 VoidSpamGroup:AddToggle('BaitingEnable', {
-    Text = 'Baiting (낙사 유도)',
+    Text = 'Baiting (맵밖 옆 TP 낙사)',
     Default = false,
     Callback = function(val)
         getgenv().BaitingEnabled = val and true or false
     end
 })
 getgenv().BaitingEnabled = false
-getgenv().BaitAmp = getgenv().BaitAmp or 220
-getgenv().BaitDepth = getgenv().BaitDepth or 35
+getgenv().BaitAmp = getgenv().BaitAmp or 90
+getgenv().BaitDepth = getgenv().BaitDepth or 18
+getgenv().BaitSpeed = getgenv().BaitSpeed or 22
+getgenv().BaitEdgePad = getgenv().BaitEdgePad or 6
+VoidSpamGroup:AddSlider('BaitAmpSlider', {
+    Text = 'Bait Edge Width',
+    Default = 90,
+    Min = 20,
+    Max = 250,
+    Rounding = 0,
+    Callback = function(v) getgenv().BaitAmp = v end
+})
+VoidSpamGroup:AddSlider('BaitSpeedSlider', {
+    Text = 'Bait Swing Speed',
+    Default = 22,
+    Min = 6,
+    Max = 45,
+    Rounding = 0,
+    Callback = function(v) getgenv().BaitSpeed = v end
+})
+VoidSpamGroup:AddSlider('BaitDepthSlider', {
+    Text = 'Bait Drop Depth',
+    Default = 18,
+    Min = 4,
+    Max = 60,
+    Rounding = 0,
+    Callback = function(v) getgenv().BaitDepth = v end
+})
+VoidSpamGroup:AddLabel('OOB 옆 좌우 왕복 → 상대 낙사')
 
 -- [Silent Aim 그룹박스]
 SilentAimGroup:AddToggle('SilentAimToggle', {
@@ -5212,9 +5240,9 @@ getgenv().FakePositionEnabled = false
 
 
 
-WeaponGroup:AddLabel('— Baiting —')
+WeaponGroup:AddLabel('— Baiting (see Void/Rage) —')
 WeaponGroup:AddToggle('BaitingToggle', {
-    Text = 'Baiting (짧게 노출)',
+    Text = 'Baiting OOB (same as Legit)',
     Default = false,
     Callback = function(Value)
         getgenv().BaitingEnabled = Value
@@ -8642,29 +8670,42 @@ end)
 
 
 -- =====================================================================
--- [BAIT] 내 화면 안정 / 상대만 광란
--- 서버: 왕복 + 거꾸로 + 상하 폭주 (남이 보는 나)
--- 클라: 안전 위치 완전 복원 (내 화면 꿀렁 X, 낙사 X)
--- 레이지 ON이면 그 프레임은 레이지 서버 포즈 우선 (베이팅 중 타격 가능)
+-- [BAITING OOB] 맵 밖(Out of Bounds) 바로 옆 TP → 상대 낙사 유도
+-- 서버 위치만 맵 가장자리/킬플로어 근처로 왕복, 클라 화면은 안전 복원
+-- 상대가 따라오면 OOB/낙사 / 본인은 voidSafe로 안 죽음
 -- =====================================================================
 task.spawn(function()
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
+    local Workspace = game:GetService("Workspace")
     local LP = Players.LocalPlayer
+
+    getgenv().BaitingEnabled = getgenv().BaitingEnabled == true
+    getgenv().BaitAmp = tonumber(getgenv().BaitAmp) or 90
+    getgenv().BaitDepth = tonumber(getgenv().BaitDepth) or 18
+    getgenv().BaitSpeed = tonumber(getgenv().BaitSpeed) or 22
+    getgenv().BaitEdgePad = tonumber(getgenv().BaitEdgePad) or 6
+    getgenv().BaitHold = tonumber(getgenv().BaitHold) or 0.08
+    getgenv().BaitAutoEdge = getgenv().BaitAutoEdge ~= false
 
     local safeCF, safeLV, safeAV
     local hb, on = nil, false
-    local phase, seed = 0, math.random() * 100
+    local phase, seed = 0, math.random() * 50
+    local edgeCenter = nil
+    local edgeDir = Vector3.new(1, 0, 0)
+    local lastEdgeScan = 0
 
     local function baitOn()
         return getgenv().BaitingEnabled == true
     end
 
     local function rageOn()
-        return getgenv().MeleeRageBotEnabled == true
+        return getgenv().RagebotEnabled == true
+            or getgenv().MeleeRageBotEnabled == true
             or getgenv().HVHRageEnabled == true
             or getgenv().KnifeModeEnabled == true
             or getgenv().ragebotOrKillAura == true
+            or getgenv().Cerus_ForceFire == true
     end
 
     local function getRoot()
@@ -8675,10 +8716,106 @@ task.spawn(function()
     local function killFloor()
         local y = -500
         pcall(function()
-            local v = workspace.FallenPartsDestroyHeight
+            local v = Workspace.FallenPartsDestroyHeight
             if typeof(v) == "number" then y = v end
         end)
         return y
+    end
+
+    local function setVel(root, lv, av)
+        pcall(function()
+            if typeof(lv) == "Vector3" then
+                root.AssemblyLinearVelocity = lv
+                if typeof(root.Velocity) == "Vector3" then root.Velocity = lv end
+            end
+            if typeof(av) == "Vector3" then
+                root.AssemblyAngularVelocity = av
+            end
+        end)
+    end
+
+    -- 맵 가장자리(플레이 가능 영역 끝) 스캔 → OOB 바로 옆
+    local function scanMapEdge(mePos)
+        local now = tick()
+        if edgeCenter and (now - lastEdgeScan) < 2.5 then
+            return edgeCenter, edgeDir
+        end
+        lastEdgeScan = now
+        local kf = killFloor()
+        local bestPos, bestScore = nil, -1e9
+        local dirs = {
+            Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0),
+            Vector3.new(0, 0, 1), Vector3.new(0, 0, -1),
+            Vector3.new(1, 0, 1).Unit, Vector3.new(-1, 0, 1).Unit,
+            Vector3.new(1, 0, -1).Unit, Vector3.new(-1, 0, -1).Unit,
+        }
+        local origin = mePos or Vector3.new(0, 50, 0)
+        for _, dir in ipairs(dirs) do
+            -- 멀리 레이로 맵 끝 추정
+            local far = origin + dir * 800
+            local hitPart, hitPos
+            pcall(function()
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                local char = LP.Character
+                if char then params.FilterDescendantsInstances = { char } end
+                local res = Workspace:Raycast(origin + Vector3.new(0, 8, 0), dir * 900, params)
+                if res then
+                    hitPart, hitPos = res.Instance, res.Position
+                end
+            end)
+            local edge = hitPos or (origin + dir * 220)
+            -- 가장자리 바로 바깥(OOB 쪽)으로 조금 더 밀기
+            local pad = tonumber(getgenv().BaitEdgePad) or 6
+            local oobSide = edge + dir * (pad + 4)
+            -- Y: 킬플로어 위 살짝 (상대는 떨어질 수 있게, 나는 복원)
+            local y = math.max(edge.Y - 2, kf + 8)
+            local candidate = Vector3.new(oobSide.X, y, oobSide.Z)
+            -- 점수: 현재 위치에서 적당히 가깝고, 맵 중심에서 먼 쪽 선호
+            local dist = (candidate - origin).Magnitude
+            local score = dist * 0.15 + (candidate - Vector3.new(0, candidate.Y, 0)).Magnitude * 0.02
+            if score > bestScore then
+                bestScore = score
+                bestPos = candidate
+                edgeDir = Vector3.new(dir.X, 0, dir.Z)
+                if edgeDir.Magnitude > 0.01 then edgeDir = edgeDir.Unit else edgeDir = Vector3.new(1, 0, 0) end
+            end
+        end
+        -- 폴백: 현재 위치 기준 큰 원 가장자리
+        if not bestPos then
+            local ang = math.random() * math.pi * 2
+            local r = 180 + math.random() * 80
+            bestPos = Vector3.new(origin.X + math.cos(ang) * r, math.max(origin.Y - 5, kf + 12), origin.Z + math.sin(ang) * r)
+            edgeDir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+        end
+        edgeCenter = bestPos
+        return edgeCenter, edgeDir
+    end
+
+    -- 상대 HRP 평균 → 어느 쪽으로 유인할지
+    local function nearestEnemyRoot()
+        local me = getRoot()
+        if not me then return nil end
+        local best, bd
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl ~= LP and pl.Character then
+                local hum = pl.Character:FindFirstChildOfClass("Humanoid")
+                local r = pl.Character:FindFirstChild("HumanoidRootPart")
+                if hum and hum.Health > 0 and r then
+                    local immune = false
+                    if getgenv().NH_isImmuneHard then
+                        immune = getgenv().NH_isImmuneHard(pl) == true
+                    end
+                    if not immune then
+                        local d = (r.Position - me.Position).Magnitude
+                        if not bd or d < bd then
+                            best, bd = r, d
+                        end
+                    end
+                end
+            end
+        end
+        return best
     end
 
     local function stop()
@@ -8690,18 +8827,21 @@ task.spawn(function()
         if root and safeCF then
             pcall(function()
                 root.CFrame = safeCF
-                if safeLV then root.AssemblyLinearVelocity = safeLV end
-                if safeAV then root.AssemblyAngularVelocity = safeAV end
+                setVel(root, safeLV, safeAV)
             end)
         end
         safeCF, safeLV, safeAV = nil, nil, nil
+        getgenv().__NH_BaitActive = false
+        getgenv().__NH_BaitServerPos = nil
     end
 
     local function start()
         if on then return end
         on = true
         phase = 0
-        seed = math.random() * 100
+        seed = math.random() * 50
+        edgeCenter = nil
+        lastEdgeScan = 0
 
         hb = RunService.Heartbeat:Connect(function(dt)
             if not baitOn() then stop() return end
@@ -8709,7 +8849,7 @@ task.spawn(function()
             local root = getRoot()
             if not root then return end
 
-            -- 내 실제 위치 스냅샷 (복원용)
+            -- 클라 안전 스냅샷
             safeCF = root.CFrame
             safeLV = root.AssemblyLinearVelocity
             safeAV = root.AssemblyAngularVelocity
@@ -8717,53 +8857,83 @@ task.spawn(function()
                 if typeof(root.Velocity) == "Vector3" then safeLV = root.Velocity end
             end)
 
-            -- 레이지 공격 프레임은 서버 포즈를 레이지에게 양보
-            if rageOn() then
+            -- 레이지 공격 프레임은 레이지 서버 포즈 우선 (베이팅과 동시 가능)
+            if rageOn() and getgenv().__NH_DesyncActive then
+                -- 레이지 디싱크가 서버 CF 잡는 중이면 살짝만 OOB 힌트
+                local center, dir = scanMapEdge(root.Position)
+                local amp = tonumber(getgenv().BaitAmp) or 90
+                local spd = tonumber(getgenv().BaitSpeed) or 22
+                phase = phase + (dt or 0.016) * spd
+                local side = math.sin(phase + seed) * amp
+                local perp = Vector3.new(-dir.Z, 0, dir.X)
+                if perp.Magnitude < 0.01 then perp = Vector3.new(1, 0, 0) end
+                perp = perp.Unit
+                local kf = killFloor()
+                local y = math.max(center.Y, kf + 10)
+                local pos = center + perp * side + dir * (2 + math.sin(phase * 0.7) * 3)
+                pos = Vector3.new(pos.X, y, pos.Z)
+                getgenv().__NH_BaitServerPos = pos
+                getgenv().__NH_BaitActive = true
                 return
             end
 
-            local kf = killFloor()
-            phase = phase + (dt or 0.016) * 16
-            local t = phase + seed
-            local amp = tonumber(getgenv().BaitAmp) or 240
-
-            -- XZ 왕복
-            local bx = math.sin(t * 1.8) * amp + math.cos(t * 0.85) * (amp * 0.5)
-            local bz = math.cos(t * 1.6) * amp + math.sin(t * 1.05) * (amp * 0.5)
-
-            -- 상하 폭주
-            local yWave = math.sin(t * 5.5)
-            local by = kf + 6 + math.abs(yWave) * 90 + math.cos(t * 3.2) * 40
-            if yWave > 0.85 then
-                by = kf + 2
-            elseif yWave < -0.85 then
-                by = kf + 120
+            local center, dir = scanMapEdge(root.Position)
+            -- 적 방향으로 가장자리 재정렬
+            local er = nearestEnemyRoot()
+            if er and getgenv().BaitAutoEdge ~= false then
+                local toEnemy = er.Position - center
+                local flat = Vector3.new(toEnemy.X, 0, toEnemy.Z)
+                if flat.Magnitude > 5 then
+                    -- 적 반대쪽(더 바깥)으로 살짝 밀어 따라오게
+                    local out = -flat.Unit
+                    center = Vector3.new(center.X, center.Y, center.Z) + out * 2
+                    edgeDir = out
+                    dir = out
+                    edgeCenter = center
+                end
             end
 
-            -- 몸 거꾸로 + 회전 (상대 화면만)
-            local pos = Vector3.new(bx, by, bz)
-            local flip = CFrame.Angles(math.pi, 0, 0)
-            local spin = CFrame.Angles(
-                math.sin(t * 3) * 0.9,
-                t * 3.5,
-                math.cos(t * 2.4) * 0.9
-            )
-            root.CFrame = CFrame.new(pos) * flip * spin
-            root.AssemblyLinearVelocity = Vector3.new(
-                math.sin(t * 6) * 140,
-                yWave * -100,
-                math.cos(t * 6) * 140
-            )
-            pcall(function()
-                root.Velocity = root.AssemblyLinearVelocity
-                root.RotVelocity = Vector3.new(t % 20, 50, -t % 20)
-            end)
+            local amp = tonumber(getgenv().BaitAmp) or 90
+            local spd = tonumber(getgenv().BaitSpeed) or 22
+            local depth = tonumber(getgenv().BaitDepth) or 18
+            phase = phase + (dt or 0.016) * spd
+            local t = phase + seed
+
+            -- 가장자리 따라 좌↔우 미친 왕복 (상대 시점 = 서버 CF)
+            local perp = Vector3.new(-dir.Z, 0, dir.X)
+            if perp.Magnitude < 0.01 then perp = Vector3.new(1, 0, 0) end
+            perp = perp.Unit
+            local side = math.sin(t) * amp + math.sin(t * 2.3) * (amp * 0.35)
+            local out = math.cos(t * 1.4) * 4 + 3
+            local kf = killFloor()
+            -- Y를 킬플로어 근처까지 내렸다가 올리며 낙사 유인
+            local yWave = math.sin(t * 2.1)
+            local by = center.Y + yWave * (depth * 0.35)
+            by = math.max(by, kf + 6)
+            if yWave < -0.75 then
+                by = kf + 5 + math.random() * 3 -- 거의 낙사 직전 높이 (상대가 따라오면 떨어짐)
+            end
+
+            local pos = center + perp * side + dir * out
+            pos = Vector3.new(pos.X, by, pos.Z)
+
+            -- 서버에 보이는 몸: OOB 옆 + 좌우 왕복
+            local look = pos + dir * 5
+            root.CFrame = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z))
+            setVel(root, Vector3.new(
+                perp.X * math.cos(t) * 90,
+                yWave * -40,
+                perp.Z * math.cos(t) * 90
+            ), Vector3.new(0, t % 12, 0))
+
+            getgenv().__NH_BaitServerPos = pos
+            getgenv().__NH_BaitActive = true
+            getgenv().__NH_VoidServerHint = pos
+            getgenv().__NH_VoidServerHintT = tick()
         end)
 
         pcall(function() RunService:UnbindFromRenderStep("NH_BaitRestore") end)
-        pcall(function() RunService:UnbindFromRenderStep("NH_BaitCam") end)
-
-        -- 내 화면: 꿀렁 X — 몸만 안전 좌표로 복원
+        -- 내 화면: 항상 안전 좌표 복원 (낙사/꿀렁 방지)
         RunService:BindToRenderStep("NH_BaitRestore", Enum.RenderPriority.First.Value, function()
             if not on or not baitOn() then return end
             local root = getRoot()
@@ -8771,7 +8941,7 @@ task.spawn(function()
             root.CFrame = safeCF
             if typeof(safeLV) == "Vector3" then
                 local y = safeLV.Y
-                if y < -40 then y = -15 end
+                if y < -35 then y = -12 end
                 root.AssemblyLinearVelocity = Vector3.new(safeLV.X, y, safeLV.Z)
             end
             if typeof(safeAV) == "Vector3" then
@@ -8783,13 +8953,15 @@ task.spawn(function()
     task.spawn(function()
         local was = false
         while true do
-            task.wait(0.08)
+            task.wait(0.06)
             local a = baitOn()
             if a and not was then start()
             elseif (not a) and was then stop() end
             was = a
         end
     end)
+
+    print("[Novhook] Baiting OOB edge TP (낙사 유도) ready")
 end)
 
 -- =====================================================================
