@@ -5559,11 +5559,15 @@ AngelGroup:AddLabel('Particle soft wings (ref-style)')
 AngelGroup:AddSlider('AngelWingsScale', {
     Text = 'Wings Size',
     Default = 0.88,
-    Min = 0.4,
-    Max = 2.5,
+    Min = 0.25,
+    Max = 4.0,
     Rounding = 2,
     Callback = function(Value)
-        getgenv().AngelWingsScale = tonumber(Value) or 0.88
+        getgenv().AngelWingsScale = math.clamp(tonumber(Value) or 0.88, 0.25, 4.0)
+        -- force rebuild so size applies immediately
+        if getgenv().AngelWingsEnabled and getgenv().NH_DestroyAngelWings then
+            pcall(getgenv().NH_DestroyAngelWings)
+        end
     end
 })
 AngelGroup:AddDropdown('AngelWingsColor', {
@@ -10130,7 +10134,7 @@ task.spawn(function()
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if not torso or not hrp then return end
 
-        local scale = math.clamp(tonumber(getgenv().AngelWingsScale) or 0.88, 0.4, 2.5)
+        local scale = math.clamp(tonumber(getgenv().AngelWingsScale) or 0.88, 0.25, 4.0)
         local cyan = getgenv().AngelWingsColor or Color3.fromRGB(70, 230, 255)
         local deepBlue = Color3.fromRGB(0, 72, 190)
         local midCyan = cyan:Lerp(Color3.fromRGB(120, 255, 255), 0.38)
@@ -10327,7 +10331,7 @@ task.spawn(function()
             destroyWings()
             return
         end
-        local scale = math.clamp(tonumber(getgenv().AngelWingsScale) or 0.88, 0.4, 2.5)
+        local scale = math.clamp(tonumber(getgenv().AngelWingsScale) or 0.88, 0.25, 4.0)
         if not wingFolder or not wingFolder.Parent or builtCharacter ~= char
             or (lastScale and math.abs(scale - lastScale) > 0.02) then
             buildWings(char)
@@ -12964,4 +12968,688 @@ task.spawn(function()
     end)
 
     print('[Novhook] RAGE FIX: RagebotEnabled wired, pierce hard, multi-offset hit, Antirage STRONG')
+end)
+
+
+
+-- ============================================================
+-- UPGRADE: Antirage STRONG + Aura multi-select confirmed
+-- + Angel Wings live size + Keybind Status Panel (UI Settings)
+-- ============================================================
+task.spawn(function()
+    local Players = game:GetService('Players')
+    local RunService = game:GetService('RunService')
+    local UIS = game:GetService('UserInputService')
+    local CoreGui = game:GetService('CoreGui')
+    local LP = Players.LocalPlayer
+    local Workspace = game:GetService('Workspace')
+
+    -- ===== Stronger Antirage =====
+    getgenv().NH_Antirage = getgenv().NH_Antirage or {}
+    local AR = getgenv().NH_Antirage
+    AR.enable = AR.enable == true
+    AR.predict = tonumber(AR.predict) or 0.22
+    AR.hop = AR.hop ~= false
+    AR.distance = tonumber(AR.distance) or 28
+    AR.mode = AR.mode or 'Adaptive'
+    AR.strength = tonumber(AR.strength) or 1.35
+    AR.desync_nudge = AR.desync_nudge ~= false
+    AR.auto_void_escape = AR.auto_void_escape ~= false
+    AR.cooldown = tonumber(AR.cooldown) or 0.03
+
+    local lastAnti, phase = 0, 0
+    local function nearestThreat(hrp)
+        local best, bd
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl ~= LP and pl.Character then
+                local ehrp = pl.Character:FindFirstChild('HumanoidRootPart')
+                local ehum = pl.Character:FindFirstChildOfClass('Humanoid')
+                if ehrp and ehum and ehum.Health > 0 then
+                    -- prefer enemies moving toward us / high vertical (void rage)
+                    local d = (ehrp.Position - hrp.Position).Magnitude
+                    local toward = (hrp.Position - ehrp.Position).Unit:Dot((ehrp.AssemblyLinearVelocity).Unit)
+                    local score = d
+                    if toward == toward and toward > 0.35 then score = score * 0.7 end -- closing in
+                    if math.abs(ehrp.Position.Y - hrp.Position.Y) > 40 then score = score * 0.85 end -- void height
+                    if not bd or score < bd then best, bd = ehrp, score end
+                end
+            end
+        end
+        return best, bd
+    end
+
+    RunService.Heartbeat:Connect(function(dt)
+        local ar = getgenv().NH_Antirage
+        if not ar or ar.enable ~= true then return end
+        if tick() - lastAnti < (tonumber(ar.cooldown) or 0.03) then return end
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild('HumanoidRootPart')
+        local hum = char and char:FindFirstChildOfClass('Humanoid')
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        local threat, tdist = nearestThreat(hrp)
+        local maxD = tonumber(ar.distance) or 28
+        if not threat or not tdist or tdist > maxD then return end
+        lastAnti = tick()
+        phase = (phase + 1) % 8
+
+        local pred = tonumber(ar.predict) or 0.22
+        local str = tonumber(ar.strength) or 1.35
+        local vel = threat.AssemblyLinearVelocity or Vector3.zero
+        local future = threat.Position + vel * pred
+        local away = hrp.Position - future
+        if away.Magnitude < 0.05 then away = hrp.CFrame.RightVector end
+        away = away.Unit
+        local side = hrp.CFrame.RightVector
+        if phase % 2 == 0 then side = -side end
+
+        local mode = tostring(ar.mode or 'Adaptive')
+        local boost = Vector3.zero
+        if mode == 'Side Strafe' then
+            boost = side * (38 * str) + away * (10 * str)
+            if ar.hop then boost = boost + Vector3.new(0, 22 * str, 0) end
+        elseif mode == 'Vertical Escape' then
+            boost = Vector3.new(0, 55 * str, 0) + away * (18 * str) + side * (12 * str)
+        elseif mode == 'Orbit Counter' then
+            local ang = tick() * 9
+            local orb = Vector3.new(math.cos(ang), 0.35 * math.sin(ang * 2), math.sin(ang))
+            boost = orb * (42 * str) + away * (8 * str)
+        elseif mode == 'Teleport Micro' then
+            -- short CFrame nudge away (desync-friendly)
+            if ar.desync_nudge then
+                local dest = hrp.Position + away * (6 + math.random() * 4) + side * ((math.random() - 0.5) * 8)
+                dest = Vector3.new(dest.X, math.max(dest.Y, hrp.Position.Y - 2), dest.Z)
+                pcall(function()
+                    hrp.CFrame = CFrame.new(dest, dest + hrp.CFrame.LookVector)
+                end)
+            end
+            boost = away * (20 * str) + Vector3.new(0, 15 * str, 0)
+        else -- Adaptive
+            if tdist < 10 then
+                boost = away * (36 * str) + side * (28 * str) + Vector3.new(0, 30 * str, 0)
+            elseif tdist < 18 then
+                boost = side * (32 * str) + away * (16 * str)
+                if ar.hop then boost = boost + Vector3.new(0, 20 * str, 0) end
+            else
+                boost = side * (18 * str) + away * (8 * str)
+            end
+            -- void escape if enemy very high/low
+            if ar.auto_void_escape and math.abs(threat.Position.Y - hrp.Position.Y) > 35 then
+                boost = boost + Vector3.new(0, (threat.Position.Y > hrp.Position.Y and 25 or -8) * str, 0)
+                boost = boost + away * (22 * str)
+            end
+        end
+
+        pcall(function()
+            local cur = hrp.AssemblyLinearVelocity
+            hrp.AssemblyLinearVelocity = Vector3.new(
+                boost.X,
+                math.clamp(math.max(cur.Y, boost.Y), -40, 110),
+                boost.Z
+            )
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end)
+
+    -- reinforce UI options if Antirage group exists later
+    pcall(function()
+        if not Tabs or not Tabs.Legit then return end
+        -- may already exist; add strength / modes extras group
+        local ok, AR2 = pcall(function()
+            return Tabs.Legit:AddLeftGroupbox('Antirage+')
+        end)
+        if not ok or not AR2 then return end
+        AR2:AddToggle('NH_AR_Enable2', {
+            Text = 'Antirage (Strong)',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_Antirage.enable = v and true or false
+                getgenv().AntirageEnabled = v and true or false
+            end,
+        })
+        AR2:AddDropdown('NH_AR_Mode2', {
+            Text = 'Mode',
+            Values = { 'Adaptive', 'Predict Peek', 'Side Strafe', 'Vertical Escape', 'Orbit Counter', 'Teleport Micro' },
+            Default = 1,
+            Callback = function(v) getgenv().NH_Antirage.mode = tostring(v) end,
+        })
+        AR2:AddSlider('NH_AR_Str', {
+            Text = 'Strength', Default = 1.35, Min = 0.6, Max = 2.5, Rounding = 2,
+            Callback = function(v) getgenv().NH_Antirage.strength = tonumber(v) or 1.35 end,
+        })
+        AR2:AddSlider('NH_AR_Dist2', {
+            Text = 'Threat Distance', Default = 28, Min = 8, Max = 80, Rounding = 0,
+            Callback = function(v) getgenv().NH_Antirage.distance = tonumber(v) or 28 end,
+        })
+        AR2:AddSlider('NH_AR_Pred2', {
+            Text = 'Predict', Default = 0.22, Min = 0.05, Max = 0.55, Rounding = 2,
+            Callback = function(v) getgenv().NH_Antirage.predict = tonumber(v) or 0.22 end,
+        })
+        AR2:AddToggle('NH_AR_Hop2', {
+            Text = 'Hop Assist', Default = true,
+            Callback = function(v) getgenv().NH_Antirage.hop = v and true or false end,
+        })
+        AR2:AddToggle('NH_AR_Desync', {
+            Text = 'Desync Nudge', Default = true,
+            Callback = function(v) getgenv().NH_Antirage.desync_nudge = v and true or false end,
+        })
+        AR2:AddToggle('NH_AR_VoidEsc', {
+            Text = 'Auto Void Escape', Default = true,
+            Callback = function(v) getgenv().NH_Antirage.auto_void_escape = v and true or false end,
+        })
+        AR2:AddLabel('Strong counter vs nearby rage/void')
+    end)
+
+    -- ===== Keybind / Active Features Panel (UI Settings) =====
+    getgenv().NH_KeyPanel = getgenv().NH_KeyPanel or { enable = true }
+    local function parentGui()
+        local ok, h = pcall(function() return gethui and gethui() end)
+        if ok and h then return h end
+        return LP:FindFirstChild('PlayerGui') or CoreGui
+    end
+
+    local panel
+    local function ensurePanel()
+        if panel and panel.Parent then return panel end
+        local pg = parentGui()
+        local old = pg:FindFirstChild('NH_KeyStatusPanel')
+        if old then old:Destroy() end
+        panel = Instance.new('ScreenGui')
+        panel.Name = 'NH_KeyStatusPanel'
+        panel.ResetOnSpawn = false
+        panel.IgnoreGuiInset = true
+        panel.DisplayOrder = 10080
+        panel.Parent = pg
+
+        local frame = Instance.new('Frame')
+        frame.Name = 'Box'
+        frame.AnchorPoint = Vector2.new(0, 0.5)
+        frame.Position = UDim2.new(0, 12, 0.55, 0)
+        frame.Size = UDim2.fromOffset(210, 220)
+        frame.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+        frame.BackgroundTransparency = 0.18
+        frame.BorderSizePixel = 0
+        frame.Parent = panel
+        local corner = Instance.new('UICorner')
+        corner.CornerRadius = UDim.new(0, 8)
+        corner.Parent = frame
+        local stroke = Instance.new('UIStroke')
+        stroke.Color = Color3.fromRGB(90, 70, 180)
+        stroke.Thickness = 1.2
+        stroke.Parent = frame
+
+        local title = Instance.new('TextLabel')
+        title.Name = 'Title'
+        title.BackgroundTransparency = 1
+        title.Size = UDim2.new(1, -12, 0, 22)
+        title.Position = UDim2.fromOffset(8, 6)
+        title.Font = Enum.Font.GothamBold
+        title.TextSize = 13
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.TextColor3 = Color3.fromRGB(200, 190, 255)
+        title.Text = 'ACTIVE  |  KEYBOARD'
+        title.Parent = frame
+
+        local list = Instance.new('TextLabel')
+        list.Name = 'List'
+        list.BackgroundTransparency = 1
+        list.Position = UDim2.fromOffset(8, 30)
+        list.Size = UDim2.new(1, -16, 1, -38)
+        list.Font = Enum.Font.Code
+        list.TextSize = 12
+        list.TextXAlignment = Enum.TextXAlignment.Left
+        list.TextYAlignment = Enum.TextYAlignment.Top
+        list.TextColor3 = Color3.fromRGB(230, 230, 240)
+        list.TextStrokeTransparency = 0.6
+        list.Text = '...'
+        list.Parent = frame
+
+        -- drag
+        local dragging, start, startPos
+        frame.InputBegan:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                start = inp.Position
+                startPos = frame.Position
+            end
+        end)
+        frame.InputEnded:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end)
+        UIS.InputChanged:Connect(function(inp)
+            if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+                local d = inp.Position - start
+                frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end)
+        return panel
+    end
+
+    local function flag(name, on)
+        if on then return string.format('[ON]  %s', name) end
+        return nil
+    end
+
+    local function collectActive()
+        local lines = {}
+        local function add(s)
+            if s then table.insert(lines, s) end
+        end
+        add(flag('Ragebot', getgenv().RagebotEnabled == true or getgenv().MeleeRageBotEnabled == true))
+        add(flag('Void Spam', getgenv().VoidSpamEnabled == true or getgenv().__NH_VoidActive == true))
+        add(flag('Orbit', getgenv().OrbitEnabled == true))
+        add(flag('GHOST', getgenv().GHOSTEnabled == true or getgenv().NH_GHOST == true))
+        add(flag('Flick Bot', getgenv().FlickBotEnabled == true))
+        add(flag('Antirage', getgenv().NH_Antirage and getgenv().NH_Antirage.enable == true))
+        add(flag('Silent Aim', getgenv().SilentAimEnabled == true))
+        add(flag('Aimbot', getgenv().AimbotEnabled == true))
+        add(flag('Triggerbot', getgenv().TriggerbotEnabled == true))
+        add(flag('ESP', getgenv().ESPEnabled == true))
+        if getgenv().ESPEnabled then
+            add(flag('  Style '..tostring(getgenv().ESPStyle or ''), true))
+        end
+        add(flag('Angel Wings', getgenv().AngelWingsEnabled == true))
+        add(flag('Aura', getgenv().NH_Aura and getgenv().NH_Aura.Enabled == true))
+        if getgenv().NH_Aura and getgenv().NH_Aura.Enabled then
+            local sel = {}
+            for k, v in pairs(getgenv().NH_Aura.Selected or {}) do
+                if v then table.insert(sel, k) end
+            end
+            if #sel > 0 then
+                table.insert(lines, '  > ' .. table.concat(sel, ', '))
+            end
+        end
+        add(flag('Gaming Chair', getgenv().NH_GamingChair and getgenv().NH_GamingChair.Enabled == true))
+        add(flag('Bullet Tracer', getgenv().NH_BulletTracer and getgenv().NH_BulletTracer.enable == true))
+        add(flag('Dmg Numbers', getgenv().NH_DmgNum and getgenv().NH_DmgNum.enable == true))
+        add(flag('Hide Wall', getgenv().HideWallMode == true))
+        if #lines == 0 then
+            table.insert(lines, '(no features on)')
+        end
+        return table.concat(lines, '\n')
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if getgenv().NH_KeyPanel and getgenv().NH_KeyPanel.enable == false then
+            if panel then panel.Enabled = false end
+            return
+        end
+        local p = ensurePanel()
+        p.Enabled = true
+        local box = p:FindFirstChild('Box')
+        local list = box and box:FindFirstChild('List')
+        if list then
+            list.Text = collectActive()
+            local n = 1
+            for _ in string.gmatch(list.Text, '\n') do n = n + 1 end
+            box.Size = UDim2.fromOffset(210, math.clamp(36 + n * 14, 80, 360))
+        end
+    end)
+
+    -- UI Settings controls
+    pcall(function()
+        if not Tabs or not Tabs['UI Settings'] then return end
+        local KP = Tabs['UI Settings']:AddRightGroupbox('Keyboard Panel')
+        KP:AddToggle('NH_KeyPanelEnable', {
+            Text = 'Show Active Panel',
+            Default = true,
+            Callback = function(v)
+                getgenv().NH_KeyPanel.enable = v and true or false
+            end,
+        })
+        KP:AddLabel('Shows ON features (drag panel)')
+        KP:AddLabel('Aura: pick each pack in Skin Changer')
+        KP:AddLabel('Wings Size: Visuals > Angel Wings')
+    end)
+
+    -- Aura already multi-select per-pack toggles; ensure Exclusive off
+    if getgenv().NH_Aura then
+        getgenv().NH_Aura.MultiSelect = true
+    end
+
+    print('[Novhook] Antirage STRONG + Key Panel + Wings size live + Aura multi-select')
+end)
+
+
+
+-- ============================================================
+-- Aura MULTI-SELECT + EXTRA packs + Antirage PRESSURE upgrade
+-- ============================================================
+task.spawn(function()
+    local Players = game:GetService('Players')
+    local RunService = game:GetService('RunService')
+    local LP = Players.LocalPlayer
+    local Workspace = game:GetService('Workspace')
+
+    -- Ensure multi-select state
+    getgenv().NH_Aura = getgenv().NH_Aura or {
+        Enabled = false,
+        Selected = {},
+        ColorOverride = false,
+        Color = Color3.fromRGB(255, 200, 255),
+        MultiSelect = true,
+    }
+    getgenv().NH_Aura.MultiSelect = true
+    getgenv().NH_Aura.Selected = getgenv().NH_Aura.Selected or {}
+
+    local EXTRA = {
+        'neon', 'galaxy', 'ember', 'frost', 'void', 'toxic', 'plasma', 'crystal', 'shadow', 'lotus',
+    }
+    for _, n in ipairs(EXTRA) do
+        if getgenv().NH_Aura.Selected[n] == nil then
+            getgenv().NH_Aura.Selected[n] = false
+        end
+    end
+    for _, n in ipairs({'starlight','heavenly','ribbon','sakura','angel','wind','flow','star','flowstar'}) do
+        if getgenv().NH_Aura.Selected[n] == nil then
+            getgenv().NH_Aura.Selected[n] = false
+        end
+    end
+
+    -- Procedural aura packs (always available, stack with asset auras)
+    local PROC_COLORS = {
+        neon = Color3.fromRGB(0, 255, 170),
+        galaxy = Color3.fromRGB(120, 80, 255),
+        ember = Color3.fromRGB(255, 90, 20),
+        frost = Color3.fromRGB(140, 220, 255),
+        void = Color3.fromRGB(40, 0, 80),
+        toxic = Color3.fromRGB(80, 255, 40),
+        plasma = Color3.fromRGB(255, 60, 200),
+        crystal = Color3.fromRGB(200, 240, 255),
+        shadow = Color3.fromRGB(20, 20, 30),
+        lotus = Color3.fromRGB(255, 150, 200),
+    }
+
+    local procFolder = {}
+    local function clearProc()
+        for _, f in pairs(procFolder) do
+            pcall(function() f:Destroy() end)
+        end
+        table.clear(procFolder)
+    end
+
+    local function makeProcAura(name, char)
+        local col = PROC_COLORS[name] or Color3.fromRGB(255, 255, 255)
+        if getgenv().NH_Aura.ColorOverride then
+            col = getgenv().NH_Aura.Color or col
+        end
+        local hrp = char:FindFirstChild('HumanoidRootPart') or char:FindFirstChild('Torso')
+        local head = char:FindFirstChild('Head')
+        if not hrp then return end
+        local folder = Instance.new('Folder')
+        folder.Name = 'NH_ProcAura_' .. name
+        folder:SetAttribute('NH_CharacterAura', true)
+        folder.Parent = char
+
+        local function addEmitter(parent, rate, size, life, speed, light)
+            local att = Instance.new('Attachment')
+            att.Name = 'NH_AuraAtt_' .. name
+            att.Parent = parent
+            local pe = Instance.new('ParticleEmitter')
+            pe.Name = 'NH_PE_' .. name
+            pe.Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.35))
+            pe.Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, size * 0.4),
+                NumberSequenceKeypoint.new(0.5, size),
+                NumberSequenceKeypoint.new(1, size * 0.1),
+            })
+            pe.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(0.7, 0.4),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            pe.Lifetime = NumberRange.new(life * 0.6, life)
+            pe.Speed = NumberRange.new(speed * 0.4, speed)
+            pe.Rate = rate
+            pe.SpreadAngle = Vector2.new(40, 40)
+            pe.Rotation = NumberRange.new(0, 360)
+            pe.RotSpeed = NumberRange.new(-40, 40)
+            pe.LightEmission = light or 0.6
+            pe.LockedToPart = false
+            pe.Parent = att
+            return pe
+        end
+
+        addEmitter(hrp, 18, 1.4, 1.2, 2.5, 0.7)
+        if head then
+            addEmitter(head, 10, 0.9, 0.9, 1.5, 0.85)
+        end
+        -- ring trail
+        local a0 = Instance.new('Attachment', hrp)
+        a0.Position = Vector3.new(0.6, 0, 0)
+        local a1 = Instance.new('Attachment', hrp)
+        a1.Position = Vector3.new(-0.6, 0, 0)
+        local tr = Instance.new('Trail')
+        tr.Attachment0 = a0
+        tr.Attachment1 = a1
+        tr.Color = ColorSequence.new(col)
+        tr.Transparency = NumberSequence.new(0.2, 1)
+        tr.Lifetime = 0.35
+        tr.Parent = hrp
+        tr:SetAttribute('NH_CharacterAura', true)
+
+        local light = Instance.new('PointLight')
+        light.Color = col
+        light.Brightness = 1.1
+        light.Range = 10
+        light.Parent = hrp
+        light:SetAttribute('NH_CharacterAura', true)
+
+        procFolder[name] = folder
+    end
+
+    local function refreshProc()
+        clearProc()
+        local cfg = getgenv().NH_Aura
+        if not cfg or not cfg.Enabled then return end
+        local char = LP.Character
+        if not char then return end
+        for _, name in ipairs(EXTRA) do
+            if cfg.Selected[name] then
+                pcall(makeProcAura, name, char)
+            end
+        end
+    end
+
+    -- Hook into existing NH_AuraRefresh
+    local oldRefresh = getgenv().NH_AuraRefresh
+    getgenv().NH_AuraRefresh = function()
+        if type(oldRefresh) == 'function' then pcall(oldRefresh) end
+        refreshProc()
+    end
+
+    LP.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        refreshProc()
+        if type(getgenv().NH_AuraRefresh) == 'function' then
+            pcall(getgenv().NH_AuraRefresh)
+        end
+    end)
+
+    -- UI: Extra aura toggles + multi helpers
+    pcall(function()
+        if not Tabs or not Tabs.Cosmetics then return end
+        local ExtraG = Tabs.Cosmetics:AddRightGroupbox('Aura Extra (Multi)')
+        ExtraG:AddLabel('Select MANY at once')
+        ExtraG:AddToggle('NH_AuraMaster', {
+            Text = 'Aura Master Enable',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_Aura.Enabled = v and true or false
+                if getgenv().NH_AuraRefresh then pcall(getgenv().NH_AuraRefresh) end
+                refreshProc()
+            end,
+        })
+        ExtraG:AddButton('Select All Auras', function()
+            getgenv().NH_Aura.Enabled = true
+            for k in pairs(getgenv().NH_Aura.Selected) do
+                getgenv().NH_Aura.Selected[k] = true
+            end
+            for _, n in ipairs(EXTRA) do getgenv().NH_Aura.Selected[n] = true end
+            if getgenv().NH_AuraRefresh then pcall(getgenv().NH_AuraRefresh) end
+            refreshProc()
+        end)
+        ExtraG:AddButton('Clear All Auras', function()
+            for k in pairs(getgenv().NH_Aura.Selected) do
+                getgenv().NH_Aura.Selected[k] = false
+            end
+            clearProc()
+            if getgenv().NH_AuraRefresh then pcall(getgenv().NH_AuraRefresh) end
+        end)
+        for _, name in ipairs(EXTRA) do
+            local label = name:sub(1,1):upper() .. name:sub(2)
+            ExtraG:AddToggle('NH_AuraX_' .. name, {
+                Text = label,
+                Default = false,
+                Callback = function(v)
+                    getgenv().NH_Aura.Selected[name] = v and true or false
+                    -- keep master on if any selected
+                    local any = false
+                    for _, on in pairs(getgenv().NH_Aura.Selected) do
+                        if on then any = true break end
+                    end
+                    if any then getgenv().NH_Aura.Enabled = true end
+                    if getgenv().NH_AuraRefresh then pcall(getgenv().NH_AuraRefresh) end
+                    refreshProc()
+                end,
+            })
+        end
+        ExtraG:AddLabel('Elisium packs + procedural extras')
+        ExtraG:AddLabel('All stack together (multi-select)')
+    end)
+
+    -- ===== Antirage PRESSURE (more aggressive) =====
+    getgenv().NH_Antirage = getgenv().NH_Antirage or {}
+    local AR = getgenv().NH_Antirage
+    AR.pressure = true
+    AR.strength = math.max(tonumber(AR.strength) or 1.6, 1.6)
+    AR.distance = math.max(tonumber(AR.distance) or 36, 36)
+    AR.predict = tonumber(AR.predict) or 0.28
+    AR.cooldown = 0.02
+    AR.mode = AR.mode or 'Pressure'
+
+    local lastP, phase = 0, 0
+    RunService.Heartbeat:Connect(function()
+        local ar = getgenv().NH_Antirage
+        if not ar or ar.enable ~= true then return end
+        if getgenv().AntirageEnabled == false and ar.enable ~= true then return end
+        if tick() - lastP < (tonumber(ar.cooldown) or 0.02) then return end
+
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild('HumanoidRootPart')
+        local hum = char and char:FindFirstChildOfClass('Humanoid')
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        local threat, tdist, tvel, thead
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl ~= LP and pl.Character then
+                local ehrp = pl.Character:FindFirstChild('HumanoidRootPart')
+                local ehum = pl.Character:FindFirstChildOfClass('Humanoid')
+                local eh = pl.Character:FindFirstChild('Head')
+                if ehrp and ehum and ehum.Health > 0 then
+                    local d = (ehrp.Position - hrp.Position).Magnitude
+                    if d < (tonumber(ar.distance) or 36) and (not tdist or d < tdist) then
+                        threat, tdist, tvel, thead = ehrp, d, ehrp.AssemblyLinearVelocity, eh
+                    end
+                end
+            end
+        end
+        if not threat then return end
+        lastP = tick()
+        phase = (phase + 1) % 12
+
+        local pred = tonumber(ar.predict) or 0.28
+        local str = tonumber(ar.strength) or 1.6
+        local future = threat.Position + (tvel or Vector3.zero) * pred
+        local toEnemy = (future - hrp.Position)
+        local away = -toEnemy
+        if away.Magnitude < 0.1 then away = hrp.CFrame.RightVector else away = away.Unit end
+        local side = hrp.CFrame.RightVector * ((phase % 2 == 0) and 1 or -1)
+        local mode = tostring(ar.mode or 'Pressure')
+
+        local boost = Vector3.zero
+        -- Pressure: stay hard to track while remaining near-lethal range
+        if mode == 'Pressure' or mode == 'Adaptive' or ar.pressure then
+            local ideal = 11
+            local radial
+            if tdist < ideal - 2 then
+                radial = away * (40 * str) -- push out
+            elseif tdist > ideal + 4 then
+                radial = (-away) * (28 * str) -- close gap
+            else
+                radial = side * (36 * str) -- circle
+            end
+            local hopY = (ar.hop ~= false) and (24 + (phase % 3) * 8) * str or 8
+            -- anti-predict jitter
+            local jit = Vector3.new((math.random()-0.5)*18, (math.random()-0.5)*10, (math.random()-0.5)*18) * str
+            boost = radial + Vector3.new(0, hopY, 0) + jit
+            -- occasional micro step
+            if phase % 4 == 0 and ar.desync_nudge ~= false then
+                local step = hrp.Position + side.Unit * (3.5 * str) + away * 1.5
+                pcall(function()
+                    hrp.CFrame = CFrame.new(step, step + (thead and (thead.Position - step) or hrp.CFrame.LookVector))
+                end)
+            end
+        elseif mode == 'Orbit Counter' then
+            local ang = tick() * 11
+            boost = Vector3.new(math.cos(ang), 0.4, math.sin(ang)) * (48 * str) + away * 10
+        elseif mode == 'Vertical Escape' then
+            boost = Vector3.new(0, 70 * str, 0) + away * 20 + side * 16
+        elseif mode == 'Teleport Micro' then
+            local dest = hrp.Position + away * (7 + math.random()*5) + side * ((math.random()-0.5)*10)
+            pcall(function() hrp.CFrame = CFrame.new(dest) end)
+            boost = away * 22 + Vector3.new(0, 18, 0)
+        else
+            boost = away * 30 + side * 28 + Vector3.new(0, 26, 0)
+        end
+
+        pcall(function()
+            local cv = hrp.AssemblyLinearVelocity
+            hrp.AssemblyLinearVelocity = Vector3.new(
+                boost.X,
+                math.clamp(math.max(cv.Y * 0.15, boost.Y), -45, 120),
+                boost.Z
+            )
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end)
+
+    -- UI pressure extras
+    pcall(function()
+        if not Tabs or not Tabs.Legit then return end
+        local PG = Tabs.Legit:AddRightGroupbox('Antirage Pressure')
+        PG:AddToggle('NH_AR_PressureOn', {
+            Text = 'Pressure Mode',
+            Default = true,
+            Callback = function(v)
+                getgenv().NH_Antirage.pressure = v and true or false
+                if v then getgenv().NH_Antirage.mode = 'Pressure' end
+            end,
+        })
+        PG:AddToggle('NH_AR_EnableP', {
+            Text = 'Enable Antirage',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_Antirage.enable = v and true or false
+                getgenv().AntirageEnabled = v and true or false
+            end,
+        })
+        PG:AddSlider('NH_AR_StrP', {
+            Text = 'Pressure Strength', Default = 1.6, Min = 0.8, Max = 3.0, Rounding = 2,
+            Callback = function(v) getgenv().NH_Antirage.strength = tonumber(v) or 1.6 end,
+        })
+        PG:AddSlider('NH_AR_DistP', {
+            Text = 'Pressure Range', Default = 36, Min = 10, Max = 90, Rounding = 0,
+            Callback = function(v) getgenv().NH_Antirage.distance = tonumber(v) or 36 end,
+        })
+        PG:AddSlider('NH_AR_PredP', {
+            Text = 'Predict', Default = 0.28, Min = 0.08, Max = 0.6, Rounding = 2,
+            Callback = function(v) getgenv().NH_Antirage.predict = tonumber(v) or 0.28 end,
+        })
+        PG:AddLabel('Keeps ideal range + jitter vs rage aim')
+    end)
+
+    print('[Novhook] Aura MULTI + 10 extra packs + Antirage Pressure')
 end)
