@@ -12091,3 +12091,567 @@ pcall(function()
 end)
 
 print('[Novhook Premium V2] Damage Numbers + ESP 5D + Tracers + Antirage ready')
+
+
+
+-- ============================================================
+-- Elisium Character Aura + Gaming Chair → Skin Changer (portable)
+-- Auras: starlight, heavenly, ribbon, sakura, angel, wind, flow, star
+-- + Color Override  |  Gaming Chair (sit visual)
+-- ============================================================
+task.spawn(function()
+    local Players = game:GetService('Players')
+    local RunService = game:GetService('RunService')
+    local InsertService = game:GetService('InsertService')
+    local Workspace = game:GetService('Workspace')
+    local LP = Players.LocalPlayer
+
+    local AURA_ASSETS = {
+        starlight = 'rbxassetid://134645216613107',
+        heavenly  = 'rbxassetid://139300897520961',
+        ribbon    = 'rbxassetid://132069507632161',
+        sakura    = 'rbxassetid://81755778619404',
+        angel     = 'rbxassetid://97658130917593',
+        wind      = 'rbxassetid://80694081850877',
+        flow      = 'rbxassetid://119913533725648',
+        star      = 'rbxassetid://73754563740680',
+        -- alias
+        flowstar  = 'rbxassetid://119913533725648',
+    }
+    local AURA_ORDER = { 'starlight', 'heavenly', 'ribbon', 'sakura', 'angel', 'wind', 'flow', 'star' }
+
+    local PART_MAP = {
+        Head = { 'Head' },
+        HumanoidRootPart = { 'HumanoidRootPart', 'Torso' },
+        UpperTorso = { 'UpperTorso', 'Torso' },
+        LeftUpperArm = { 'LeftUpperArm', 'Left Arm' },
+        RightUpperArm = { 'RightUpperArm', 'Right Arm' },
+        LeftUpperLeg = { 'LeftUpperLeg', 'Left Leg' },
+        RightUpperLeg = { 'RightUpperLeg', 'Right Leg' },
+    }
+
+    getgenv().NH_Aura = getgenv().NH_Aura or {
+        Enabled = false,
+        Selected = { starlight = false, heavenly = false, ribbon = false, sakura = false, angel = false, wind = false, flow = false, star = false },
+        ColorOverride = false,
+        Color = Color3.fromRGB(255, 200, 255),
+    }
+    getgenv().NH_GamingChair = getgenv().NH_GamingChair or {
+        Enabled = false,
+        Color = Color3.fromRGB(180, 165, 255),
+        BodyColor = Color3.fromRGB(21, 21, 21),
+        Transparency = 0,
+        Scale = 1,
+        Height = 0,
+        Outline = true,
+        Trails = true,
+        TrailColor = Color3.new(0, 0, 0),
+        SitAnimation = true,
+        Fan = true,
+        FanSpeed = 1,
+    }
+
+    local Aura = {
+        Applied = {},
+        Effects = {},
+        Templates = {},
+        Generation = 0,
+        Head = nil,
+        Hidden = false,
+    }
+
+    local function stripScripts(inst)
+        for _, d in ipairs(inst:GetDescendants()) do
+            if d:IsA('Script') or d:IsA('LocalScript') or d:IsA('ModuleScript') then
+                pcall(function() d:Destroy() end)
+            end
+        end
+    end
+
+    local function recolor(effect, color, seq)
+        if effect:IsA('ParticleEmitter') or effect:IsA('Beam') or effect:IsA('Trail') then
+            pcall(function() effect.Color = seq end)
+        elseif effect:IsA('Light') then
+            pcall(function() effect.Color = color end)
+        elseif effect:IsA('BasePart') then
+            pcall(function() effect.Color = color end)
+        end
+    end
+
+    function Aura:ClearApplied()
+        for _, inst in ipairs(self.Applied) do
+            pcall(function() inst:Destroy() end)
+        end
+        table.clear(self.Applied)
+        table.clear(self.Effects)
+    end
+
+    function Aura:ClearCharacter(char)
+        if not char then return end
+        for _, d in ipairs(char:GetDescendants()) do
+            if d:GetAttribute('NH_CharacterAura') == true then
+                pcall(function() d:Destroy() end)
+            end
+        end
+        -- also name-tagged
+        for _, d in ipairs(char:GetChildren()) do
+            if d.Name:find('NH_Aura_') then pcall(function() d:Destroy() end) end
+        end
+    end
+
+    function Aura:GetTemplate(name)
+        if self.Templates[name] then return self.Templates[name] end
+        local id = AURA_ASSETS[name]
+        if not id then return nil end
+        local numeric = tostring(id):gsub('%D', '')
+        local template
+        -- GetObjects preferred
+        local ok, res = pcall(function()
+            return game:GetObjects(id)
+        end)
+        if ok and type(res) == 'table' and res[1] then
+            template = res[1]
+        else
+            ok, res = pcall(function()
+                return InsertService:LoadAsset(tonumber(numeric))
+            end)
+            if ok and res then
+                template = res:IsA('Model') and (res:GetChildren()[1] or res) or res
+            end
+        end
+        if not template then return nil end
+        stripScripts(template)
+        pcall(function() template.Parent = nil end)
+        self.Templates[name] = template
+        return template
+    end
+
+    function Aura:Track(effect)
+        if effect:IsA('ParticleEmitter') or effect:IsA('Beam') or effect:IsA('Trail') or effect:IsA('Light') then
+            self.Effects[effect] = effect.Enabled
+            if self.Hidden then
+                effect.Enabled = false
+                if effect:IsA('ParticleEmitter') or effect:IsA('Trail') then
+                    pcall(function() effect:Clear() end)
+                end
+            end
+        end
+    end
+
+    function Aura:ApplyColorAll()
+        local cfg = getgenv().NH_Aura
+        if not cfg.ColorOverride then return end
+        local col = cfg.Color or Color3.fromRGB(255, 200, 255)
+        local seq = ColorSequence.new(col)
+        for _, inst in ipairs(self.Applied) do
+            recolor(inst, col, seq)
+            for _, d in ipairs(inst:GetDescendants()) do
+                recolor(d, col, seq)
+            end
+        end
+    end
+
+    local function findPart(char, logical)
+        local names = PART_MAP[logical] or { logical }
+        for _, n in ipairs(names) do
+            local p = char:FindFirstChild(n)
+            if p and p:IsA('BasePart') then return p end
+        end
+        -- fuzzy
+        for _, c in ipairs(char:GetChildren()) do
+            if c:IsA('BasePart') then
+                for _, n in ipairs(names) do
+                    if c.Name:lower() == n:lower() then return c end
+                end
+            end
+        end
+        return char:FindFirstChild('HumanoidRootPart') or char:FindFirstChild('Torso') or char:FindFirstChildWhichIsA('BasePart')
+    end
+
+    function Aura:Apply(template, char, gen)
+        if not template or not char then return end
+        local clone = template:Clone()
+        stripScripts(clone)
+        clone.Name = 'NH_Aura_' .. (template.Name or 'pack')
+        clone:SetAttribute('NH_CharacterAura', true)
+        -- try weld each child named after body parts
+        local function attach(root)
+            if root:IsA('BasePart') or root:IsA('Model') or root:IsA('Folder') then
+                local targetName = root.Name
+                local host = findPart(char, targetName)
+                if host and (root:IsA('BasePart') or root:IsA('Model')) then
+                    if root:IsA('BasePart') then
+                        root.Anchored = false
+                        root.CanCollide = false
+                        root.Massless = true
+                        root.CFrame = host.CFrame
+                        local w = Instance.new('WeldConstraint')
+                        w.Part0 = host
+                        w.Part1 = root
+                        w.Parent = root
+                    else
+                        -- Model: PrimaryPart weld
+                        local pp = root.PrimaryPart or root:FindFirstChildWhichIsA('BasePart')
+                        if pp then
+                            root:PivotTo(host.CFrame)
+                            local w = Instance.new('WeldConstraint')
+                            w.Part0 = host
+                            w.Part1 = pp
+                            w.Parent = pp
+                        end
+                    end
+                end
+            end
+            for _, ch in ipairs(root:GetChildren()) do
+                attach(ch)
+            end
+        end
+        -- parent under character, then attempt attach
+        clone.Parent = char
+        pcall(function() attach(clone) end)
+        -- if nothing welded, attach whole pack to HRP
+        local hrp = char:FindFirstChild('HumanoidRootPart')
+        if hrp and clone:IsA('Model') then
+            local pp = clone.PrimaryPart or clone:FindFirstChildWhichIsA('BasePart')
+            if pp and not pp:FindFirstChildOfClass('WeldConstraint') then
+                clone:PivotTo(hrp.CFrame)
+                local w = Instance.new('WeldConstraint')
+                w.Part0 = hrp
+                w.Part1 = pp
+                w.Parent = pp
+            end
+        end
+        for _, d in ipairs(clone:GetDescendants()) do
+            d:SetAttribute('NH_CharacterAura', true)
+            self:Track(d)
+        end
+        self:Track(clone)
+        table.insert(self.Applied, clone)
+        if getgenv().NH_Aura.ColorOverride then
+            self:ApplyColorAll()
+        end
+    end
+
+    function Aura:Refresh()
+        local cfg = getgenv().NH_Aura
+        local char = LP.Character
+        local gen = self.Generation
+        self:ClearApplied()
+        self:ClearCharacter(char)
+        if not cfg or not cfg.Enabled or not char then return end
+        local any = false
+        for _, n in ipairs(AURA_ORDER) do
+            if cfg.Selected[n] then any = true break end
+        end
+        -- flowstar alias
+        if cfg.Selected.flowstar then
+            cfg.Selected.flow = true
+            any = true
+        end
+        if not any then return end
+        task.spawn(function()
+            local hum = char:FindFirstChildOfClass('Humanoid') or char:WaitForChild('Humanoid', 8)
+            if not hum or gen ~= self.Generation or char ~= LP.Character then return end
+            self.Head = char:FindFirstChild('Head')
+            for _, name in ipairs(AURA_ORDER) do
+                if cfg.Selected[name] then
+                    local tpl = self:GetTemplate(name)
+                    if gen ~= self.Generation or char ~= LP.Character then return end
+                    if tpl then
+                        pcall(function() self:Apply(tpl, char, gen) end)
+                    end
+                end
+            end
+            self:ApplyColorAll()
+        end)
+    end
+
+    function Aura:UpdateVisibility()
+        local cam = Workspace.CurrentCamera
+        local head = self.Head
+        local hidden = cam and head and head.Parent and (cam.CFrame.Position - head.Position).Magnitude < 1.5
+        if hidden == self.Hidden then return end
+        self.Hidden = hidden
+        for fx, was in pairs(self.Effects) do
+            if fx.Parent then
+                fx.Enabled = (not hidden) and was
+                if hidden and (fx:IsA('ParticleEmitter') or fx:IsA('Trail')) then
+                    pcall(function() fx:Clear() end)
+                end
+            end
+        end
+    end
+
+    -- Gaming Chair simplified
+    local Chair = { Model = nil, Fan = nil }
+    function Chair:Clear()
+        if self.Model then pcall(function() self.Model:Destroy() end) self.Model = nil end
+        if self.Fan then pcall(function() self.Fan:Destroy() end) self.Fan = nil end
+    end
+    function Chair:Create()
+        self:Clear()
+        local cfg = getgenv().NH_GamingChair
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild('HumanoidRootPart')
+        if not hrp or not cfg.Enabled then return end
+        local model = Instance.new('Model')
+        model.Name = 'NH_GamingChair'
+        local seat = Instance.new('Part')
+        seat.Name = 'Seat'
+        seat.Size = Vector3.new(2.2, 0.35, 2.2) * (tonumber(cfg.Scale) or 1)
+        seat.Color = cfg.BodyColor or Color3.fromRGB(21, 21, 21)
+        seat.Material = Enum.Material.SmoothPlastic
+        seat.Transparency = tonumber(cfg.Transparency) or 0
+        seat.Anchored = false
+        seat.CanCollide = false
+        seat.Massless = true
+        seat.CFrame = hrp.CFrame * CFrame.new(0, -2 + (tonumber(cfg.Height) or 0), 0)
+        seat.Parent = model
+        local back = Instance.new('Part')
+        back.Name = 'Back'
+        back.Size = Vector3.new(2.2, 2.4, 0.3) * (tonumber(cfg.Scale) or 1)
+        back.Color = cfg.Color or Color3.fromRGB(180, 165, 255)
+        back.Material = Enum.Material.SmoothPlastic
+        back.Transparency = seat.Transparency
+        back.Anchored = false
+        back.CanCollide = false
+        back.Massless = true
+        back.CFrame = seat.CFrame * CFrame.new(0, 1.2, 0.95)
+        back.Parent = model
+        local w1 = Instance.new('WeldConstraint')
+        w1.Part0 = seat
+        w1.Part1 = back
+        w1.Parent = seat
+        local weld = Instance.new('WeldConstraint')
+        weld.Part0 = hrp
+        weld.Part1 = seat
+        weld.Parent = seat
+        if cfg.Outline then
+            local hl = Instance.new('Highlight')
+            hl.FillTransparency = 1
+            hl.OutlineTransparency = 0.2
+            hl.OutlineColor = cfg.Color or Color3.fromRGB(180, 165, 255)
+            hl.Adornee = model
+            hl.Parent = model
+        end
+        if cfg.Trails then
+            local a0 = Instance.new('Attachment', seat)
+            local a1 = Instance.new('Attachment', seat)
+            a1.Position = Vector3.new(0, 0, -1)
+            local tr = Instance.new('Trail')
+            tr.Attachment0 = a0
+            tr.Attachment1 = a1
+            tr.Lifetime = 0.35
+            tr.Color = ColorSequence.new(cfg.TrailColor or Color3.new())
+            tr.Parent = seat
+        end
+        if cfg.Fan then
+            local fan = Instance.new('Part')
+            fan.Name = 'Fan'
+            fan.Shape = Enum.PartType.Cylinder
+            fan.Size = Vector3.new(0.2, 1.2, 1.2)
+            fan.Color = cfg.Color or Color3.fromRGB(180, 165, 255)
+            fan.Material = Enum.Material.Neon
+            fan.Anchored = false
+            fan.CanCollide = false
+            fan.Massless = true
+            fan.CFrame = back.CFrame * CFrame.new(0, 0.6, -0.2) * CFrame.Angles(0, 0, math.rad(90))
+            fan.Parent = model
+            local fw = Instance.new('WeldConstraint')
+            fw.Part0 = back
+            fw.Part1 = fan
+            fw.Parent = fan
+            self.Fan = fan
+        end
+        model.Parent = char
+        self.Model = model
+        -- sit pose soft
+        if cfg.SitAnimation then
+            pcall(function()
+                local hum = char:FindFirstChildOfClass('Humanoid')
+                if hum then
+                    hum.Sit = true
+                    task.delay(0.05, function()
+                        if hum and getgenv().NH_GamingChair.Enabled then
+                            -- keep sitting visual without locking forever
+                        end
+                    end)
+                end
+            end)
+        end
+    end
+    function Chair:Refresh()
+        local cfg = getgenv().NH_GamingChair
+        if not cfg or not cfg.Enabled then
+            self:Clear()
+            local hum = LP.Character and LP.Character:FindFirstChildOfClass('Humanoid')
+            if hum then pcall(function() hum.Sit = false end) end
+            return
+        end
+        self:Create()
+    end
+
+    -- loops
+    RunService.PreRender:Connect(function()
+        if getgenv().NH_Aura and getgenv().NH_Aura.Enabled then
+            Aura:UpdateVisibility()
+        end
+        local cfg = getgenv().NH_GamingChair
+        if cfg and cfg.Enabled and Chair.Fan and Chair.Fan.Parent then
+            local spd = tonumber(cfg.FanSpeed) or 1
+            pcall(function()
+                Chair.Fan.CFrame = Chair.Fan.CFrame * CFrame.Angles(math.rad(8 * spd), 0, 0)
+            end)
+        end
+    end)
+
+    LP.CharacterAdded:Connect(function()
+        task.wait(0.4)
+        Aura.Generation = Aura.Generation + 1
+        Aura:Refresh()
+        Chair:Refresh()
+    end)
+    LP.CharacterRemoving:Connect(function(char)
+        Aura.Generation = Aura.Generation + 1
+        Aura:ClearApplied()
+        Aura:ClearCharacter(char)
+        Chair:Clear()
+    end)
+
+    getgenv().NH_AuraRefresh = function() Aura:Refresh() end
+    getgenv().NH_AuraApplyColor = function() Aura:ApplyColorAll() end
+    getgenv().NH_ChairRefresh = function() Chair:Refresh() end
+
+    -- UI under Skin Changer / Cosmetics
+    pcall(function()
+        if not Tabs or not Tabs.Cosmetics then return end
+        local AuraG = Tabs.Cosmetics:AddLeftGroupbox('Character Aura')
+        local ChairG = Tabs.Cosmetics:AddRightGroupbox('Gaming Chair')
+
+        AuraG:AddToggle('NH_AuraEnable', {
+            Text = 'Aura Enabled',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_Aura.Enabled = v and true or false
+                Aura.Generation = Aura.Generation + 1
+                Aura:Refresh()
+            end,
+        })
+        for _, name in ipairs(AURA_ORDER) do
+            local label = name:sub(1,1):upper() .. name:sub(2)
+            AuraG:AddToggle('NH_Aura_' .. name, {
+                Text = label,
+                Default = false,
+                Callback = function(v)
+                    getgenv().NH_Aura.Selected[name] = v and true or false
+                    if name == 'flow' then
+                        getgenv().NH_Aura.Selected.flowstar = v and true or false
+                    end
+                    Aura.Generation = Aura.Generation + 1
+                    Aura:Refresh()
+                end,
+            })
+        end
+        AuraG:AddToggle('NH_AuraColorOverride', {
+            Text = 'Override Color',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_Aura.ColorOverride = v and true or false
+                Aura:ApplyColorAll()
+            end,
+        }):AddColorPicker('NH_AuraColor', {
+            Default = Color3.fromRGB(255, 200, 255),
+            Title = 'Aura Color',
+            Callback = function(c)
+                getgenv().NH_Aura.Color = c
+                if getgenv().NH_Aura.ColorOverride then
+                    Aura:ApplyColorAll()
+                end
+            end,
+        })
+        AuraG:AddLabel('starlight / heavenly / ribbon / sakura')
+        AuraG:AddLabel('angel / wind / flow / star')
+
+        ChairG:AddToggle('NH_ChairEnable', {
+            Text = 'Gaming Chair',
+            Default = false,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Enabled = v and true or false
+                Chair:Refresh()
+            end,
+        }):AddColorPicker('NH_ChairColor', {
+            Default = Color3.fromRGB(180, 165, 255),
+            Title = 'Chair Accent',
+            Callback = function(c)
+                getgenv().NH_GamingChair.Color = c
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddLabel('Body Color'):AddColorPicker('NH_ChairBody', {
+            Default = Color3.fromRGB(21, 21, 21),
+            Title = 'Body',
+            Callback = function(c)
+                getgenv().NH_GamingChair.BodyColor = c
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddSlider('NH_ChairScale', {
+            Text = 'Scale', Default = 1, Min = 0.5, Max = 2, Rounding = 2,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Scale = v
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddSlider('NH_ChairHeight', {
+            Text = 'Height', Default = 0, Min = -2, Max = 2, Rounding = 2,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Height = v
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddSlider('NH_ChairTrans', {
+            Text = 'Transparency', Default = 0, Min = 0, Max = 1, Rounding = 2,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Transparency = v
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddToggle('NH_ChairOutline', {
+            Text = 'Outline', Default = true,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Outline = v and true or false
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddToggle('NH_ChairTrails', {
+            Text = 'Trails', Default = true,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Trails = v and true or false
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        }):AddColorPicker('NH_ChairTrailCol', {
+            Default = Color3.new(0, 0, 0),
+            Title = 'Trail Color',
+            Callback = function(c)
+                getgenv().NH_GamingChair.TrailColor = c
+            end,
+        })
+        ChairG:AddToggle('NH_ChairSit', {
+            Text = 'Sit Animation', Default = true,
+            Callback = function(v) getgenv().NH_GamingChair.SitAnimation = v and true or false end,
+        })
+        ChairG:AddToggle('NH_ChairFan', {
+            Text = 'Fan', Default = true,
+            Callback = function(v)
+                getgenv().NH_GamingChair.Fan = v and true or false
+                if getgenv().NH_GamingChair.Enabled then Chair:Refresh() end
+            end,
+        })
+        ChairG:AddSlider('NH_ChairFanSpd', {
+            Text = 'Fan Speed', Default = 1, Min = 0.2, Max = 5, Rounding = 1,
+            Callback = function(v) getgenv().NH_GamingChair.FanSpeed = v end,
+        })
+    end)
+
+    print('[Novhook] Character Aura (Elisium packs) + Gaming Chair on Skin Changer')
+end)
