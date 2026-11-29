@@ -363,8 +363,12 @@ end
 
 -- Rage pierce: treat short-lived forcefields as shootable when pierce enabled
 local function NH_isImmuneHard(plr)
-    -- Aggressive pierce: only true dead / missing character blocks shots
-    if getgenv().RagePierceImmune ~= false then
+    -- Always pierce for rage: only dead / missing character blocks
+    local rageOn = getgenv().RagebotEnabled or getgenv().NH_RageEnabled
+        or getgenv().Cerus_ForceFire or getgenv().MeleeRageBotEnabled
+        or getgenv().HVHRageEnabled or getgenv().ragebotOrKillAura
+        or getgenv().KnifeModeEnabled or getgenv().__NH_VoidActive
+    if getgenv().RagePierceImmune ~= false or rageOn then
         if not plr or plr == Player then return true end
         local char = plr.Character
         if not char then return true end
@@ -7929,6 +7933,10 @@ task.spawn(function()
         return getgenv().KnifeModeEnabled == true
     end
     local function on()
+        if NH_isLobby and NH_isLobby() then return false end
+        if getgenv().RagebotEnabled == true then return true end
+        if getgenv().NH_RageEnabled == true then return true end
+        if getgenv().Cerus_ForceFire == true then return true end
         return onUniversal() or onHVH() or onKnifeMode()
     end
 
@@ -12654,4 +12662,306 @@ task.spawn(function()
     end)
 
     print('[Novhook] Character Aura (Elisium packs) + Gaming Chair on Skin Changer')
+end)
+
+
+
+-- ============================================================
+-- RAGE FIX: instant engage + hit reliability + Antirage STRONG
+-- ============================================================
+task.spawn(function()
+    local Players = game:GetService('Players')
+    local RunService = game:GetService('RunService')
+    local RS = game:GetService('ReplicatedStorage')
+    local LP = Players.LocalPlayer
+    local Workspace = game:GetService('Workspace')
+
+    getgenv().RagePierceImmune = true
+    getgenv().NH_RageHitFix = true
+
+    local function rageOn()
+        if NH_isLobby and NH_isLobby() then return false end
+        return getgenv().RagebotEnabled == true
+            or getgenv().NH_RageEnabled == true
+            or getgenv().Cerus_ForceFire == true
+            or getgenv().MeleeRageBotEnabled == true
+            or getgenv().HVHRageEnabled == true
+            or getgenv().ragebotOrKillAura == true
+            or getgenv().KnifeModeEnabled == true
+    end
+
+    local function teamOk(p)
+        if not p or p == LP then return false end
+        local ok, same = pcall(function()
+            local a, b = p:GetAttribute('TeamID'), LP:GetAttribute('TeamID')
+            if a ~= nil and b ~= nil then return a == b end
+            if LP.Team and p.Team and LP.Team == p.Team then
+                return LP.Team.Name ~= 'Neutral'
+            end
+            return false
+        end)
+        return not (ok and same)
+    end
+
+    local function aliveHead(p)
+        local char = p.Character
+        if not char then return nil, nil end
+        local hum = char:FindFirstChildOfClass('Humanoid')
+        if not hum or hum.Health <= 0 then return nil, nil end
+        -- pierce: never block on dome when RagePierceImmune
+        local head = char:FindFirstChild('HitboxHead')
+            or char:FindFirstChild('HitboxHeadSmall')
+            or char:FindFirstChild('Head')
+        local root = char:FindFirstChild('HumanoidRootPart')
+        return head, root
+    end
+
+    local function predictPos(part, root)
+        local vel = Vector3.zero
+        pcall(function()
+            vel = (root and root.AssemblyLinearVelocity) or part.AssemblyLinearVelocity or Vector3.zero
+        end)
+        -- lead ~0.05-0.12s based on speed
+        local lead = 0.06 + math.clamp(vel.Magnitude / 400, 0, 0.1)
+        return part.Position + vel * lead
+    end
+
+    -- force UseItem fire helper
+    local Utility, EnumLibrary, UseItem, FC
+    local cachedOID, cachedAt = nil, 0
+    local function boot()
+        pcall(function()
+            local M = RS:FindFirstChild('Modules')
+            if M then
+                local u = M:FindFirstChild('Utility')
+                if u then local ok, m = pcall(require, u) if ok then Utility = m end end
+                local e = M:FindFirstChild('EnumLibrary')
+                if e then local ok, m = pcall(require, e) if ok then EnumLibrary = m end end
+            end
+            local a = RS:FindFirstChild('Remotes')
+            a = a and a:FindFirstChild('Replication')
+            a = a and a:FindFirstChild('Fighter')
+            UseItem = (a and a:FindFirstChild('UseItem')) or UseItem
+            local ps = LP:FindFirstChild('PlayerScripts')
+            local c = ps and ps:FindFirstChild('Controllers')
+            if c and c:FindFirstChild('FighterController') then
+                pcall(function() FC = require(c.FighterController) end)
+            end
+        end)
+        return UseItem ~= nil
+    end
+    boot()
+
+    local function oid()
+        if cachedOID and (os.clock() - cachedAt) < 0.8 then return cachedOID end
+        local id
+        pcall(function()
+            local fighter = FC and FC.LocalFighter
+            local item = fighter and fighter.EquippedItem
+            if item then
+                if type(item.Get) == 'function' then
+                    id = item:Get('ObjectID') or item:Get('Id') or item:Get('ObjectId')
+                end
+                id = id or item.ObjectID or item.ObjectId or item.Id
+            end
+            if not id then
+                local t = LP.Character and LP.Character:FindFirstChildOfClass('Tool')
+                if t then id = t:GetAttribute('ObjectID') or t:GetAttribute('Id') end
+            end
+        end)
+        if id then cachedOID, cachedAt = id, os.clock() end
+        return id
+    end
+
+    local function fireEnum(name)
+        if not EnumLibrary then return name end
+        local ok, v = pcall(function()
+            if EnumLibrary.Get then return EnumLibrary:Get(name) end
+            return EnumLibrary[name]
+        end)
+        if ok and v ~= nil then return v end
+        return name
+    end
+
+    local function makePacket(from, to, part)
+        if Utility and type(Utility.EncodeCFrame) == 'function' then
+            local ok, data = pcall(function()
+                local e = Utility:EncodeCFrame(CFrame.lookAt(from, to))
+                local hit = Utility:EncodeCFrame(CFrame.new(0.43, 0.25, 0.42))
+                return {
+                    [utf8.char(1)] = {
+                        [utf8.char(0)] = e,
+                        [utf8.char(1)] = hit,
+                        [utf8.char(2)] = part and part.Name or 'Head',
+                    }
+                }
+            end)
+            if ok and data then return data end
+        end
+        -- fallback plain table some forks accept
+        return {
+            Origin = from,
+            Hit = to,
+            Part = part and part.Name or 'Head',
+            CFrame = CFrame.lookAt(from, to),
+        }
+    end
+
+    local lastBurst = 0
+    RunService.Heartbeat:Connect(function()
+        if not rageOn() then return end
+        if not getgenv().NH_RageHitFix then return end
+        local now = tick()
+        -- very aggressive cadence
+        if now - lastBurst < 0.012 then return end
+        lastBurst = now
+
+        if not UseItem then boot() end
+        local me = LP.Character and LP.Character:FindFirstChild('HumanoidRootPart')
+        if not me then return end
+
+        -- pick closest valid target (pierce immune)
+        local bestH, bestR, bestP, bd
+        for _, p in ipairs(Players:GetPlayers()) do
+            if teamOk(p) then
+                local h, r = aliveHead(p)
+                if h and r then
+                    local d = (me.Position - r.Position).Magnitude
+                    if d < 5000 and (not bd or d < bd) then
+                        bestH, bestR, bestP, bd = h, r, p, d
+                    end
+                end
+            end
+        end
+        if not bestH then return end
+
+        -- sticky aim point for tracers / other systems
+        local aim = predictPos(bestH, bestR)
+        getgenv().Cerus_RageAimPoint = aim
+        getgenv().__NH_RageTarget = bestP
+        getgenv().__NH_RageAimPart = bestH
+
+        -- desync body slightly above head for better server ray
+        pcall(function()
+            local studs = math.clamp(tonumber(getgenv().HeadStuds) or 3, 1, 8)
+            local pos = bestH.Position + Vector3.new(0, studs, 0)
+            -- preserve horizontal vel so movement/slide doesn't stutter hard
+            local v = me.AssemblyLinearVelocity
+            me.CFrame = CFrame.lookAt(pos, aim)
+            me.AssemblyLinearVelocity = Vector3.new(v.X, math.clamp(v.Y, -12, 40), v.Z)
+        end)
+
+        local id = oid()
+        if not id or not UseItem then
+            boot()
+            id = oid()
+        end
+        if not id or not UseItem then return end
+
+        local se = fireEnum('StartShooting')
+        local from = me.Position
+        -- multi-offset burst to fix "fires but misses"
+        local offsets = {
+            Vector3.zero,
+            Vector3.new(0, 0.04, 0),
+            Vector3.new(0, 0.09, 0),
+            Vector3.new(0.05, 0.05, 0),
+            Vector3.new(-0.05, 0.05, 0),
+            Vector3.new(0, 0.12, 0.02),
+        }
+        local fired = false
+        for _, off in ipairs(offsets) do
+            local data = makePacket(from, aim + off, bestH)
+            if data then
+                local ok = pcall(function()
+                    UseItem:FireServer(id, se, data, nil)
+                end)
+                if not ok then
+                    pcall(function() UseItem:FireServer(id, 'StartShooting', data, nil) end)
+                end
+                fired = true
+            end
+        end
+        pcall(function()
+            local t = LP.Character and LP.Character:FindFirstChildOfClass('Tool')
+            if t then t:Activate() end
+        end)
+        if fired then
+            getgenv().__NH_LastGunShot = tick()
+            if getgenv().NH_MarkAttack then pcall(getgenv().NH_MarkAttack) end
+            getgenv()._nhLastAttack = tick()
+            getgenv().__NH_RageDidShoot = true
+        end
+    end)
+
+    -- Antirage STRONG upgrade
+    getgenv().NH_Antirage = getgenv().NH_Antirage or {
+        enable = false, predict = 0.22, hop = true, distance = 28, mode = 'Predict Peek',
+    }
+    -- strengthen defaults when enable flips
+    local lastAnti = 0
+    local phase = 0
+    RunService.Heartbeat:Connect(function()
+        local ar = getgenv().NH_Antirage
+        if not ar or not ar.enable then return end
+        if getgenv().AntirageEnabled == false then return end
+        -- if flag true, force enable
+        if getgenv().AntirageEnabled == true then ar.enable = true end
+        if tick() - lastAnti < 0.03 then return end
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild('HumanoidRootPart')
+        local hum = char and char:FindFirstChildOfClass('Humanoid')
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        local threat, tdist, tvel
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl ~= LP and pl.Character then
+                local ehrp = pl.Character:FindFirstChild('HumanoidRootPart')
+                local ehum = pl.Character:FindFirstChildOfClass('Humanoid')
+                if ehrp and ehum and ehum.Health > 0 then
+                    local d = (ehrp.Position - hrp.Position).Magnitude
+                    local distMax = tonumber(ar.distance) or 28
+                    if d < distMax and (not tdist or d < tdist) then
+                        threat, tdist = ehrp, d
+                        tvel = ehrp.AssemblyLinearVelocity
+                    end
+                end
+            end
+        end
+        if not threat then return end
+        lastAnti = tick()
+        phase = phase + 1
+        local pred = tonumber(ar.predict) or 0.22
+        local aimAt = threat.Position + (tvel or Vector3.zero) * pred
+        local away = hrp.Position - aimAt
+        if away.Magnitude < 0.15 then away = hrp.CFrame.RightVector end
+        away = away.Unit
+        local mode = tostring(ar.mode or 'Predict Peek')
+        local side = (phase % 2 == 0) and 1 or -1
+        local boost
+        if mode == 'Side Strafe' then
+            boost = hrp.CFrame.RightVector * (38 * side) + away * 10 + Vector3.new(0, 22, 0)
+        elseif mode == 'Vertical Escape' then
+            boost = Vector3.new(0, 58, 0) + away * 18 + hrp.CFrame.RightVector * (14 * side)
+        else
+            -- Predict Peek: circle-strafe + hop + distance keep
+            local keep = 14
+            local toward = (tdist and tdist < keep) and away or (-away * 0.35)
+            boost = toward * 26 + hrp.CFrame.RightVector * (32 * side) + Vector3.new(0, ar.hop and 28 or 8, 0)
+        end
+        -- jitter so enemy rage prediction fails
+        boost = boost + Vector3.new((math.random()-0.5)*12, (math.random()-0.5)*6, (math.random()-0.5)*12)
+        pcall(function()
+            local cv = hrp.AssemblyLinearVelocity
+            hrp.AssemblyLinearVelocity = Vector3.new(
+                boost.X,
+                math.max(cv.Y * 0.2, boost.Y),
+                boost.Z
+            )
+            -- micro CFrame offset without full TP signature
+            hrp.CFrame = hrp.CFrame * CFrame.new((math.random()-0.5)*0.35, 0, (math.random()-0.5)*0.35)
+        end)
+    end)
+
+    print('[Novhook] RAGE FIX: RagebotEnabled wired, pierce hard, multi-offset hit, Antirage STRONG')
 end)
