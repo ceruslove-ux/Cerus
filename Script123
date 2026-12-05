@@ -1,5 +1,5 @@
 --!strict
--- Roblox Studio LocalScript: PC Hub + Custom Blue Cursor + Head Silent Aim + NoSpread + Spinbot + Triggerbot
+-- Roblox Studio LocalScript: Arrow Mouse Cursor + Desync Ragebot + Head Prone Attack (Combat Tab)
 -- Place inside: StarterPlayer -> StarterPlayerScripts
 
 local Players = game:GetService("Players")
@@ -28,7 +28,7 @@ end)
 -------------------------------------------------------------------------
 local TEXT: {[string]: {[string]: string}} = {
 	["English"] = {
-		Title = "Title Here | PC Combat Hub",
+		Title = "Title Here | Combat Library",
 		TabCombat = "Combat",
 		TabMove = "Movement",
 		TabWorld = "World & Fun",
@@ -36,7 +36,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "Settings",
 
 		SecAimbot = "Aimbot Group",
-		SecSilentAim = "Silent Aim & Spinbot",
+		SecSilentAim = "Silent Aim, Desync & Prone",
 		SecCombatR = "Triggerbot, NoSpread & ESP",
 		SecMoveL = "Flight, Speed & Teleport",
 		SecMoveR = "Advanced Physics & Parkour",
@@ -70,15 +70,13 @@ local TEXT: {[string]: {[string]: string}} = {
 		Language = "Language",
 		Presets = "Presets",
 
-		-- Aimbot Group
 		TeamCheck = "Team Check (Hide Teammates)",
-		Aimbot = "RMB Hold Aimbot",
+		Aimbot = "Aimbot (Auto / RMB Hold)",
 		AimSmooth = "Aim Smoothness",
 		ShowFOV = "Show FOV Circle",
 		FOVRadius = "FOV Radius",
 
-		-- Silent Aim & Spinbot Group
-		SilentAim = "Head Silent Aim (No Look Needed)",
+		SilentAim = "Head Silent Aim",
 		TargetPriority = "Target Priority Mode",
 		SilentTargetPart = "Silent Target Part",
 		Prediction = "Ballistic Prediction",
@@ -89,8 +87,11 @@ local TEXT: {[string]: {[string]: string}} = {
 		ShowSilentLine = "Show Silent Line & Marker",
 		Spinbot = "Spinbot (Character Spin)",
 		SpinSpeed = "Spinbot Speed",
+		DesyncRagebot = "Desync Ragebot",
+		DesyncPower = "Desync Offset Power",
+		HeadProneAttack = "Prone Above Head & Attack",
+		HeadProneHeight = "Above Head Height",
 
-		-- Triggerbot, NoSpread & ESP
 		Triggerbot = "Auto Triggerbot",
 		TriggerRmbOnly = "Trigger Only on RMB Hold",
 		TriggerDelay = "Trigger Delay (s)",
@@ -108,7 +109,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		ESPSkeleton = "ESP Skeleton Dot",
 		ESPSnapline = "ESP Snapline",
 
-		-- Movement
 		Fly = "Fly [F]",
 		FlySpeed = "Fly Speed",
 		NoClip = "NoClip [N]",
@@ -127,7 +127,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		OrbitTarget = "Orbit Closest Target",
 		OrbitRadius = "Orbit Radius",
 
-		-- World & Fun
 		MagnetPull = "Blackhole Magnet (NPCs)",
 		FreeCam = "FreeCam Ghost [V]",
 		LowGravity = "Moon Low Gravity",
@@ -141,7 +140,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		TimeHour = "World Time (Hour)",
 		CineSpin = "360° Cinematic Camera",
 
-		-- Visuals & Security
 		Crosshair = "Custom Crosshair",
 		FpsHud = "FPS & Ping Overlay",
 		CamFOV = "Camera FOV",
@@ -154,7 +152,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		ResMode = "Resolution Mode",
 		ResScale = "Resolution Scale",
 		Scanlines = "Retro Scanlines",
-		BlueCursor = "PC Blue Cursor on Menu",
+		BlueCursor = "Arrow Mouse Cursor on Library",
+		DotSize = "Arrow Cursor Size",
 		AntiCheatBypass = "Manual Anti-Cheat Guard (Off by default)",
 		BlockedRemotes = "Blocked Remote Keywords",
 		AutoHop = "Security: Auto Hop Admin",
@@ -170,7 +169,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		MsgStudioHop = "Note: Server teleport is limited in Studio Play.",
 	},
 	["한국어"] = {
-		Title = "Title Here | PC 컴뱃 허브",
+		Title = "Title Here | 컴뱃 라이브러리",
 		TabCombat = "전투 / 에임",
 		TabMove = "이동 / 물리",
 		TabWorld = "월드 / 신기능",
@@ -178,7 +177,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "설정 / 보안",
 
 		SecAimbot = "에임봇 그룹 (Aimbot)",
-		SecSilentAim = "사일런트 에임 & 스핀봇",
+		SecSilentAim = "사일런트 · 디싱크 레이지 · 머리 눕기",
 		SecCombatR = "트리거봇 · 노스프레드 · ESP",
 		SecMoveL = "플라이 · 스피드 · 순간이동",
 		SecMoveR = "특수 물리 · 벽타기 · 공중발판",
@@ -198,7 +197,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		Delete = "삭제",
 		ExportJson = "JSON 콘솔 출력",
 
-		OpenClose = "메뉴 열기/닫기 [RShift]",
+		OpenClose = "라이브러리 열기/닫기 [RShift]",
 		RejoinServer = "현재 서버 재접속",
 		RejoinGame = "게임 재접속",
 		Unload = "스크립트 종료",
@@ -212,15 +211,13 @@ local TEXT: {[string]: {[string]: string}} = {
 		Language = "언어 (Language)",
 		Presets = "테마 프리셋",
 
-		-- 에임봇 그룹
 		TeamCheck = "우리 팀 ESP/에임 숨기기",
-		Aimbot = "우클릭 홀드 에임봇",
+		Aimbot = "에임봇 (우클릭 홀드 조준)",
 		AimSmooth = "에임 부드러움",
 		ShowFOV = "FOV 원 표시",
 		FOVRadius = "FOV 원 반지름",
 
-		-- 사일런트 에임 & 스핀봇 그룹
-		SilentAim = "헤드 사일런트 에임 (시선 무관 명중)",
+		SilentAim = "사일런트 에임 (헤드 조준)",
 		TargetPriority = "타겟 우선순위 기준",
 		SilentTargetPart = "조준 부위 선택",
 		Prediction = "탄속·중력 궤적 예측",
@@ -231,9 +228,12 @@ local TEXT: {[string]: {[string]: string}} = {
 		ShowSilentLine = "사일런트 선 및 마커 표시",
 		Spinbot = "스핀봇 (캐릭터 회전)",
 		SpinSpeed = "스핀봇 회전 속도",
+		DesyncRagebot = "디싱크 레이지봇 (Desync Ragebot)",
+		DesyncPower = "디싱크 오프셋 강도",
+		HeadProneAttack = "상대 머리 위 누워서 공격",
+		HeadProneHeight = "상대 머리 위 높이",
 
-		-- 트리거봇, 노스프레드 & ESP
-		Triggerbot = "자동 발사 트리거봇 (Triggerbot)",
+		Triggerbot = "트리거봇 (자동 발사)",
 		TriggerRmbOnly = "우클릭 조준 시에만 트리거 발사",
 		TriggerDelay = "트리거 발사 딜레이 (초)",
 		NoSpread = "노스프레드 (탄퍼짐 제거)",
@@ -241,7 +241,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		RecoilRecovery = "반동 복구 속도",
 		HitboxExpand = "적 머리 히트박스 확장",
 		HitboxSize = "히트박스 크기",
-		AutoFire = "조준 시 자동 발사",
+		AutoFire = "락온 시 자동 발사",
 		TargetNPC = "더미/NPC 포함",
 		ESPEnabled = "ESP 켜기",
 		ESPBox = "ESP 박스",
@@ -250,7 +250,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		ESPSkeleton = "ESP 관절 중심점",
 		ESPSnapline = "ESP 스냅라인",
 
-		-- 이동 / 물리
 		Fly = "플라이 (날기) [F]",
 		FlySpeed = "플라이 속도",
 		NoClip = "벽뚫기 [N]",
@@ -269,7 +268,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		OrbitTarget = "타겟 주위 고속 공전",
 		OrbitRadius = "공전 반지름",
 
-		-- 월드 / 신기능
 		MagnetPull = "블랙홀 자석 (주변 NPC 끌어오기)",
 		FreeCam = "유령 카메라 프리캠 [V]",
 		LowGravity = "달 표면 저중력 모드",
@@ -283,7 +281,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		TimeHour = "월드 시간 조절 (시)",
 		CineSpin = "360° 시네마틱 카메라 회전",
 
-		-- 시각 / 보안
 		Crosshair = "커스텀 십자선 (Crosshair)",
 		FpsHud = "실시간 FPS / 핑 표시",
 		CamFOV = "시야각 (Camera FOV)",
@@ -296,7 +293,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		ResMode = "해상도 비율",
 		ResScale = "해상도 스케일",
 		Scanlines = "레트로 스캔라인",
-		BlueCursor = "PC 메뉴 파란 마우스 커서 표시",
+		BlueCursor = "라이브러리 열릴 때 마우스 커서 표시",
+		DotSize = "마우스 커서 크기",
 		AntiCheatBypass = "안티치트 가드 (직접 켜기 · 기본 꺼짐)",
 		BlockedRemotes = "차단 리모트 키워드",
 		AutoHop = "보안: 관리자 감지 시 서버 이동",
@@ -328,7 +326,7 @@ local Theme = {
 	Background = Color3.fromRGB(16, 16, 18),
 	UnselectedTabBackground = Color3.fromRGB(18, 18, 21),
 	Accent = Color3.fromRGB(24, 78, 168),
-	BlueCursorCol = Color3.fromRGB(45, 145, 255),
+	MouseCursorCol = Color3.fromRGB(255, 255, 255),
 	Risk = Color3.fromRGB(215, 65, 65),
 	SilentCol = Color3.fromRGB(80, 235, 165),
 }
@@ -380,23 +378,27 @@ local Config: {[string]: any} = {
 
 	-- Aimbot Group
 	TeamCheck = true,
-	Aimbot = false,
-	AimSmooth = 0.35,
+	Aimbot = true,
+	AimSmooth = 0.45,
 	ShowFOV = true,
-	FOVRadius = 220,
+	FOVRadius = 260,
 
-	-- Silent Aim & Spinbot Group
+	-- Silent Aim, Desync Ragebot & Head Prone Group
 	SilentAim = true,
 	TargetPriority = "FOV Center",
-	SilentTargetPart = "Head", -- 헤드 기본 조준
+	SilentTargetPart = "Head",
 	Prediction = true,
-	BulletSpeed = 1200,
-	BulletDrop = 0.12,
+	BulletSpeed = 1400,
+	BulletDrop = 0.1,
 	StickyTarget = true,
-	SilentWallCheck = false, -- 시선/벽과 무관하게 헤드 포착 가능하도록 기본 false
+	SilentWallCheck = false,
 	ShowSilentLine = true,
 	Spinbot = false,
-	SpinSpeed = 30,
+	SpinSpeed = 35,
+	DesyncRagebot = false,
+	DesyncPower = 4.5,
+	HeadProneAttack = false,
+	HeadProneHeight = 3.2,
 
 	-- Triggerbot, NoSpread & ESP
 	Triggerbot = true,
@@ -404,7 +406,7 @@ local Config: {[string]: any} = {
 	TriggerDelay = 0.02,
 	NoSpread = true,
 	SpreadStrength = 1.0,
-	RecoilRecovery = 16,
+	RecoilRecovery = 18,
 	HitboxExpand = false,
 	HitboxSize = 4,
 	AutoFire = false,
@@ -448,7 +450,7 @@ local Config: {[string]: any} = {
 	TimeHour = 14,
 	CineSpin = false,
 
-	-- Visuals, PC Cursor & Manual Anti-Cheat Guard (Off by default)
+	-- Visuals, Arrow Mouse Cursor & Manual Anti-Cheat Guard (Off by default)
 	Crosshair = false,
 	FpsHud = false,
 	CamFOV = 70,
@@ -462,6 +464,7 @@ local Config: {[string]: any} = {
 	ResScale = 100,
 	Scanlines = false,
 	BlueCursor = true,
+	DotSize = 22,
 	AntiCheatBypass = false, -- 직접 켜기 전까지 비활성화 유지
 	BlockedRemotes = "kick,ban,anticheat,ac_check,detect,flag,punish",
 	AutoHop = false,
@@ -489,7 +492,7 @@ local function applyCfg(snap: {[string]: any})
 end
 
 -------------------------------------------------------------------------
--- 3. GUI ROOT, MANUAL ANTI-CHEAT GUARD & PC BLUE CURSOR
+-- 3. GUI ROOT, MANUAL ANTI-CHEAT GUARD & ARROW MOUSE CURSOR
 -------------------------------------------------------------------------
 local pGui = LocalPlayer:WaitForChild("PlayerGui")
 local old = pGui:FindFirstChild("ScreenshotHubGui")
@@ -606,36 +609,35 @@ end
 
 startBackgroundGuard()
 
--- PC Blue Mouse Cursor Indicator
-local blueCursorFrame = Instance.new("Frame")
-blueCursorFrame.Name = "HubBlueCursor"
-blueCursorFrame.Size = UDim2.fromOffset(14, 14)
-blueCursorFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-blueCursorFrame.BackgroundColor3 = Theme.BlueCursorCol
-blueCursorFrame.BorderColor3 = Color3.new(1, 1, 1)
-blueCursorFrame.BorderSizePixel = 1
-blueCursorFrame.Visible = false
-blueCursorFrame.ZIndex = 250
-blueCursorFrame.Parent = PopupLayer
-local blueCursorCorner = Instance.new("UICorner")
-blueCursorCorner.CornerRadius = UDim.new(1, 0)
-blueCursorCorner.Parent = blueCursorFrame
+-- 마우스 화살표 모양 커서 (동그란 점 대신 화살표 이미지/기호로 표시)
+local arrowCursorLabel = Instance.new("ImageLabel")
+arrowCursorLabel.Name = "LibraryMouseArrowCursor"
+arrowCursorLabel.Size = UDim2.fromOffset(Config.DotSize, Config.DotSize)
+arrowCursorLabel.Position = UDim2.fromOffset(0, 0)
+arrowCursorLabel.BackgroundTransparency = 1
+arrowCursorLabel.Image = "rbxasset://SystemCursors/Arrow"
+arrowCursorLabel.ImageColor3 = Theme.MouseCursorCol
+arrowCursorLabel.ScaleType = Enum.ScaleType.Fit
+arrowCursorLabel.Visible = false
+arrowCursorLabel.ZIndex = 300
+arrowCursorLabel.Parent = PopupLayer
 
 local origMouseIcon = Mouse.Icon
 local origMouseIconEnabled = UserInputService.MouseIconEnabled
 local origMouseBehavior = UserInputService.MouseBehavior
 local Win: Frame
 
-local function syncPcCursor()
-	local menuVisible = (Config.MenuOpen == true) and (Win ~= nil) and (Win.Visible == true)
-	if menuVisible and Config.BlueCursor then
+local function syncLibraryCursor()
+	local libOpen = (Config.MenuOpen == true) and (Win ~= nil) and (Win.Visible == true)
+	if libOpen and Config.BlueCursor then
 		UserInputService.MouseIconEnabled = true
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		Mouse.Icon = "rbxasset://SystemCursors/Arrow"
-		blueCursorFrame.Visible = true
+		arrowCursorLabel.Size = UDim2.fromOffset(Config.DotSize, Config.DotSize)
+		arrowCursorLabel.Visible = true
 	else
-		blueCursorFrame.Visible = false
-		if not menuVisible then
+		arrowCursorLabel.Visible = false
+		if not libOpen then
 			UserInputService.MouseIconEnabled = origMouseIconEnabled
 			UserInputService.MouseBehavior = origMouseBehavior
 			Mouse.Icon = origMouseIcon
@@ -644,7 +646,7 @@ local function syncPcCursor()
 end
 
 local function restoreCursorOnUnload()
-	blueCursorFrame.Visible = false
+	arrowCursorLabel.Visible = false
 	UserInputService.MouseIconEnabled = origMouseIconEnabled
 	UserInputService.MouseBehavior = origMouseBehavior
 	Mouse.Icon = origMouseIcon
@@ -757,7 +759,7 @@ local function hopServerNow()
 	if hopBusy then return end
 	hopBusy = true
 	if Win then Win.Visible = false end
-	syncPcCursor()
+	syncLibraryCursor()
 	notify(tr("MsgAdmin"))
 	if Config.AlertSound then
 		local s = Instance.new("Sound")
@@ -792,7 +794,7 @@ Players.PlayerAdded:Connect(checkAdmin)
 for _, p in ipairs(Players:GetPlayers()) do checkAdmin(p) end
 
 -------------------------------------------------------------------------
--- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, SPINBOT, TRIGGERBOT & NOSPREAD
+-- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, DESYNC RAGEBOT & PRONE
 -------------------------------------------------------------------------
 local defaultGravity = Workspace.Gravity
 local origAmbient = Lighting.Ambient
@@ -802,6 +804,7 @@ local origFogEnd = Lighting.FogEnd
 local flyBV: BodyVelocity? = nil
 local flyBG: BodyGyro? = nil
 local spinAngle = 0
+local desyncPhase = 0
 local orbitAngle = 0
 local cineAngle = 0
 local freeCamPos: Vector3? = nil
@@ -1031,7 +1034,7 @@ local function applyNoSpread(char: Model)
 	end
 end
 
--- Silent Aim State & Ballistic Prediction (Head 우선)
+-- Silent Aim State & Ballistic Prediction
 local silentTargetPart: BasePart? = nil
 local silentTargetId: string? = nil
 local silentAimPos: Vector3? = nil
@@ -1085,7 +1088,7 @@ local function getPredictedAimPos(part: BasePart): Vector3
 	if not Config.Prediction then return part.Position end
 	local camPos = Camera.CFrame.Position
 	local dist = (part.Position - camPos).Magnitude
-	local speed = math.max(Config.BulletSpeed or 1200, 120)
+	local speed = math.max(Config.BulletSpeed or 1400, 120)
 	local t = math.clamp(dist / speed, 0, 0.5)
 
 	local vel = part.AssemblyLinearVelocity
@@ -1093,20 +1096,27 @@ local function getPredictedAimPos(part: BasePart): Vector3
 	local refinedDist = (estPos - camPos).Magnitude
 	t = math.clamp(refinedDist / speed, 0, 0.5)
 
-	local dropOffset = Vector3.new(0, 0.5 * Workspace.Gravity * (t * t) * (Config.BulletDrop or 0.12), 0)
+	local dropOffset = Vector3.new(0, 0.5 * Workspace.Gravity * (t * t) * (Config.BulletDrop or 0.1), 0)
 	return part.Position + vel * t + dropOffset
 end
 
--- 시선을 돌리지 않고도 사일런트 에임 타겟 헤드 방향으로 캐릭터/발사 기준을 정렬
-local function alignToSilentTarget()
-	if not Config.SilentAim or not silentAimPos then return end
-	local char = LocalPlayer.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") and not Config.Spinbot then
-		local flatTarget = Vector3.new(silentAimPos.X, root.Position.Y, silentAimPos.Z)
-		if (flatTarget - root.Position).Magnitude > 0.05 then
-			root.CFrame = CFrame.lookAt(root.Position, flatTarget)
-		end
+local function alignWeaponToSilentTarget(char: Model?)
+	if not Config.SilentAim or not silentAimPos or not char then return end
+	local tool = char:FindFirstChildOfClass("Tool")
+	local handle = tool and tool:FindFirstChild("Handle")
+	if handle and handle:IsA("BasePart") then
+		handle.CFrame = CFrame.lookAt(handle.Position, silentAimPos)
+	end
+end
+
+local function fireEquippedTool(char: Model)
+	applyNoSpread(char)
+	alignWeaponToSilentTarget(char)
+	local tool = char:FindFirstChildOfClass("Tool")
+	if tool then
+		pcall(function()
+			tool:Activate()
+		end)
 	end
 end
 
@@ -1117,7 +1127,7 @@ local function hookCharacterTools(char: Model)
 			hookedTools[d] = true
 			d.Activated:Connect(function()
 				applyNoSpread(char)
-				alignToSilentTarget()
+				alignWeaponToSilentTarget(char)
 				if Config.NoSpread then
 					recoilOffsetPitch = math.min(recoilOffsetPitch + 0.01, 0.05)
 					recoilOffsetYaw += (math.random() - 0.5) * 0.006
@@ -1158,9 +1168,9 @@ Mouse.Button1Down:Connect(function()
 		return
 	end
 
-	if not Config.MenuOpen then
-		if LocalPlayer.Character then applyNoSpread(LocalPlayer.Character) end
-		alignToSilentTarget()
+	if not Config.MenuOpen and LocalPlayer.Character then
+		applyNoSpread(LocalPlayer.Character)
+		alignWeaponToSilentTarget(LocalPlayer.Character)
 	end
 end)
 
@@ -2022,18 +2032,18 @@ local function refreshAll()
 		b.Text = tr(TabNameKeys[k])
 	end
 	for _, fn in ipairs(widgetRefreshers) do fn() end
-	syncPcCursor()
+	syncLibraryCursor()
 end
 
--- TAB 1: COMBAT (Aimbot Group + Silent Aim & Spinbot Group + Triggerbot/NoSpread/ESP)
-local sAimbot = makeSec(pCombat, "SecAimbot", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.30, 0))
+-- TAB 1: COMBAT (Aimbot + Silent Aim / Desync Ragebot / Head Prone + Triggerbot/NoSpread/ESP)
+local sAimbot = makeSec(pCombat, "SecAimbot", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.28, 0))
 addToggle(sAimbot, "TeamCheck", "TeamCheck")
 addToggle(sAimbot, "Aimbot", "Aimbot")
 addSlider(sAimbot, "AimSmooth", "AimSmooth", 0.05, 1.0, 0.05, "")
 addToggle(sAimbot, "ShowFOV", "ShowFOV")
-addSlider(sAimbot, "FOVRadius", "FOVRadius", 30, 600, 5, "px")
+addSlider(sAimbot, "FOVRadius", "FOVRadius", 30, 650, 5, "px")
 
-local sSilentAim = makeSec(pCombat, "SecSilentAim", UDim2.fromScale(0, 0.315), UDim2.new(0.49, 0, 0.685, 0))
+local sSilentAim = makeSec(pCombat, "SecSilentAim", UDim2.fromScale(0, 0.295), UDim2.new(0.49, 0, 0.705, 0))
 addToggle(sSilentAim, "SilentAim", "SilentAim")
 addDropdown(sSilentAim, "TargetPriority", "TargetPriority", function() return {"FOV Center", "Nearest 3D", "Lowest HP"} end)
 addDropdown(sSilentAim, "SilentTargetPart", "SilentTargetPart", function() return {"Head", "Auto Best", "Torso"} end)
@@ -2045,6 +2055,10 @@ addToggle(sSilentAim, "SilentWallCheck", "SilentWallCheck")
 addToggle(sSilentAim, "ShowSilentLine", "ShowSilentLine")
 addToggle(sSilentAim, "Spinbot", "Spinbot")
 addSlider(sSilentAim, "SpinSpeed", "SpinSpeed", 5, 120, 5, "")
+addToggle(sSilentAim, "DesyncRagebot", "DesyncRagebot")
+addSlider(sSilentAim, "DesyncPower", "DesyncPower", 1, 12, 0.5, "st")
+addToggle(sSilentAim, "HeadProneAttack", "HeadProneAttack")
+addSlider(sSilentAim, "HeadProneHeight", "HeadProneHeight", 1.5, 8.0, 0.2, "st")
 
 local sCombR = makeSec(pCombat, "SecCombatR", UDim2.fromScale(0.51, 0), UDim2.new(0.49, 0, 1, 0))
 addToggle(sCombR, "Triggerbot", "Triggerbot")
@@ -2176,13 +2190,14 @@ addButton(sCfg, "ExportJson", function()
 		return HttpService:JSONEncode(cloneCfg())
 	end)
 	if ok and encoded then
-		print("[PC Combat Hub Config JSON]: " .. encoded)
+		print("[Combat Library Config JSON]: " .. encoded)
 		notify(tr("MsgJson"))
 	end
 end)
 
 local sMain = makeSec(pSettings, "SecMain", UDim2.fromScale(0, 0.355), UDim2.new(0.49, 0, 0.645, 0))
-addToggle(sMain, "BlueCursor", "BlueCursor", syncPcCursor)
+addToggle(sMain, "BlueCursor", "BlueCursor", syncLibraryCursor)
+addSlider(sMain, "DotSize", "DotSize", 14, 40, 1, "px", syncLibraryCursor)
 addToggle(sMain, "AntiCheatBypass", "AntiCheatBypass")
 addInput(sMain, "BlockedRemotes", "BlockedRemotes")
 addToggle(sMain, "AutoHop", "AutoHop")
@@ -2194,7 +2209,7 @@ addButton(sMain, "OpenClose", function()
 	Config.MenuOpen = not Config.MenuOpen
 	Win.Visible = Config.MenuOpen
 	if not Config.MenuOpen then Picker.Visible = false end
-	syncPcCursor()
+	syncLibraryCursor()
 end)
 addButton(sMain, "RejoinServer", function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
 addButton(sMain, "RejoinGame", function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
@@ -2366,7 +2381,7 @@ UserInputService.InputBegan:Connect(function(inp, gp)
 		Config.MenuOpen = not Config.MenuOpen
 		Win.Visible = Config.MenuOpen
 		if not Config.MenuOpen then Picker.Visible = false end
-		syncPcCursor()
+		syncLibraryCursor()
 		return
 	end
 	if gp then return end
@@ -2399,7 +2414,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	triggerCool = math.max(0, triggerCool - dt)
 
 	if Config.NoSpread and (recoilOffsetPitch > 0 or math.abs(recoilOffsetYaw) > 0) then
-		local recRate = math.clamp(dt * (Config.RecoilRecovery or 16), 0, 1)
+		local recRate = math.clamp(dt * (Config.RecoilRecovery or 18), 0, 1)
 		recoilOffsetPitch *= (1 - recRate)
 		recoilOffsetYaw *= (1 - recRate)
 	else
@@ -2407,10 +2422,12 @@ RunService.RenderStepped:Connect(function(dt: number)
 		recoilOffsetYaw = 0
 	end
 
-	if blueCursorFrame.Visible then
+	-- 화살표 모양 마우스 커서 위치 동기화
+	if arrowCursorLabel.Visible then
 		local mLoc = UserInputService:GetMouseLocation()
-		blueCursorFrame.Position = UDim2.fromOffset(mLoc.X, mLoc.Y)
-		blueCursorFrame.BackgroundColor3 = Theme.BlueCursorCol
+		arrowCursorLabel.Position = UDim2.fromOffset(mLoc.X, mLoc.Y)
+		arrowCursorLabel.Size = UDim2.fromOffset(Config.DotSize, Config.DotSize)
+		arrowCursorLabel.ImageColor3 = Theme.MouseCursorCol
 	end
 
 	local activeAccent = Theme.Accent
@@ -2488,47 +2505,6 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
-	if root and not Config.FreeCam then
-		if hum and hum.FloorMaterial ~= Enum.Material.Air and root.Position.Y > -40 then
-			lastSafePos = root.Position
-		elseif Config.AntiVoid and root.Position.Y < -110 and lastSafePos then
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = CFrame.new(lastSafePos + Vector3.new(0, 5, 0))
-		end
-
-		if Config.SpiderClimb and hum and hum.MoveDirection.Magnitude > 0.1 then
-			local wp = RaycastParams.new()
-			wp.FilterType = Enum.RaycastFilterType.Exclude
-			wp.FilterDescendantsInstances = {char :: Instance}
-			local wHit = Workspace:Raycast(root.Position, root.CFrame.LookVector * 3.2, wp)
-			if wHit then
-				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 34, root.AssemblyLinearVelocity.Z)
-			end
-		end
-
-		if Config.NoClip and char then
-			for _, d in ipairs(char:GetDescendants()) do
-				if d:IsA("BasePart") then d.CanCollide = false end
-			end
-		end
-		if Config.Spinbot and not Config.Fly then
-			spinAngle += dt * Config.SpinSpeed
-			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
-		end
-		if Config.Fly then
-			ensureFly(root)
-			local mv = Vector3.zero
-			if UserInputService:IsKeyDown(Enum.KeyCode.W) then mv += Camera.CFrame.LookVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.S) then mv -= Camera.CFrame.LookVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.D) then mv += Camera.CFrame.RightVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.A) then mv -= Camera.CFrame.RightVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsKeyDown(Enum.KeyCode.E) then mv += Vector3.yAxis end
-			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.Q) then mv -= Vector3.yAxis end
-			if flyBV then flyBV.Velocity = mv.Magnitude > 0 and (mv.Unit * Config.FlySpeed) or Vector3.zero end
-			if flyBG then flyBG.CFrame = Camera.CFrame end
-		end
-	end
-
 	type Tgt = {id: string, name: string, model: Model, hum: Humanoid, root: BasePart, head: BasePart?, isPlayer: boolean}
 	local targets: {Tgt} = {}
 	for _, pl in ipairs(Players:GetPlayers()) do
@@ -2591,10 +2567,69 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
+	if root and not Config.FreeCam then
+		if hum and hum.FloorMaterial ~= Enum.Material.Air and root.Position.Y > -40 then
+			lastSafePos = root.Position
+		elseif Config.AntiVoid and root.Position.Y < -110 and lastSafePos then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.new(lastSafePos + Vector3.new(0, 5, 0))
+		end
+
+		if Config.SpiderClimb and hum and hum.MoveDirection.Magnitude > 0.1 then
+			local wp = RaycastParams.new()
+			wp.FilterType = Enum.RaycastFilterType.Exclude
+			wp.FilterDescendantsInstances = {char :: Instance}
+			local wHit = Workspace:Raycast(root.Position, root.CFrame.LookVector * 3.2, wp)
+			if wHit then
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 34, root.AssemblyLinearVelocity.Z)
+			end
+		end
+
+		if Config.NoClip and char then
+			for _, d in ipairs(char:GetDescendants()) do
+				if d:IsA("BasePart") then d.CanCollide = false end
+			end
+		end
+
+		-- 상대방 머리 위에 누워서 공격 (Head Prone Attack)
+		if Config.HeadProneAttack and bestTgt then
+			local refPart = bestTgt.head or bestTgt.root
+			local abovePos = refPart.Position + Vector3.new(0, Config.HeadProneHeight or 3.2, 0)
+			spinAngle += dt * math.max(Config.SpinSpeed or 35, 10)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.new(abovePos) * CFrame.Angles(0, spinAngle, math.rad(90))
+		elseif Config.DesyncRagebot then
+			-- 디싱크 레이지봇 (Desync Ragebot): 위치 오프셋 흔들기 + 고속 회전
+			desyncPhase += dt * 18
+			spinAngle += dt * math.max(Config.SpinSpeed or 35, 25)
+			local amp = Config.DesyncPower or 4.5
+			local dx = math.cos(desyncPhase) * amp
+			local dz = math.sin(desyncPhase) * amp
+			local dy = math.sin(desyncPhase * 2) * (amp * 0.35)
+			root.CFrame = CFrame.new(root.Position + Vector3.new(dx, dy, dz) * math.clamp(dt * 12, 0.1, 1)) * CFrame.Angles(0, spinAngle, 0)
+		elseif Config.Spinbot and not Config.Fly then
+			spinAngle += dt * Config.SpinSpeed
+			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
+		end
+
+		if Config.Fly then
+			ensureFly(root)
+			local mv = Vector3.zero
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then mv += Camera.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then mv -= Camera.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then mv += Camera.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then mv -= Camera.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsKeyDown(Enum.KeyCode.E) then mv += Vector3.yAxis end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.Q) then mv -= Vector3.yAxis end
+			if flyBV then flyBV.Velocity = mv.Magnitude > 0 and (mv.Unit * Config.FlySpeed) or Vector3.zero end
+			if flyBG then flyBG.CFrame = Camera.CFrame end
+		end
+	end
+
 	local rmbHeld = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 	if bestPart and bestTgt then
 		local aimPoint = getPredictedAimPos(bestPart)
-		if Config.SilentAim or (Config.Aimbot and rmbHeld) then
+		if Config.SilentAim or Config.DesyncRagebot or Config.HeadProneAttack or (Config.Aimbot and rmbHeld) then
 			silentTargetPart = bestPart
 			silentTargetId = bestTgt.id
 			silentAimPos = aimPoint
@@ -2610,13 +2645,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 
 		local triggerAllowed = Config.Triggerbot and (not Config.TriggerRmbOnly or rmbHeld)
-		if triggerAllowed and triggerCool <= 0 and not Config.MenuOpen and char then
+		if (triggerAllowed or Config.HeadProneAttack or Config.DesyncRagebot) and triggerCool <= 0 and not Config.MenuOpen and char then
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
 				triggerCool = math.max(Config.TriggerDelay or 0.02, 0.01)
-				applyNoSpread(char)
-				alignToSilentTarget()
-				tool:Activate()
+				fireEquippedTool(char)
 			end
 		end
 
@@ -2624,9 +2657,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
 				autoFireCool = 0.14
-				applyNoSpread(char)
-				alignToSilentTarget()
-				tool:Activate()
+				fireEquippedTool(char)
 			end
 		end
 	else
@@ -2641,7 +2672,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Camera.CFrame = CFrame.lookAt(camPos, root.Position + Vector3.new(0, 1.5, 0))
 	end
 
-	if Config.OrbitTarget and bestTgt and root and not Config.FreeCam then
+	if Config.OrbitTarget and bestTgt and root and not Config.FreeCam and not Config.HeadProneAttack then
 		orbitAngle += dt * 6
 		local offset = Vector3.new(math.cos(orbitAngle) * Config.OrbitRadius, 1.5, math.sin(orbitAngle) * Config.OrbitRadius)
 		root.CFrame = CFrame.lookAt(bestTgt.root.Position + offset, bestTgt.root.Position)
@@ -2659,12 +2690,12 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 	end
 
-	if silentAimPos and (Config.SilentAim or rmbHeld) and Config.ShowSilentLine then
+	if silentAimPos and (Config.SilentAim or Config.DesyncRagebot or Config.HeadProneAttack or rmbHeld) and Config.ShowSilentLine then
 		local hVp, hOn = Camera:WorldToViewportPoint(silentAimPos)
 		if hOn and hVp.Z > 0 then
 			local endScreen = Vector2.new(hVp.X, hVp.Y)
 			local dVec = endScreen - center
-			local lineCol = rmbHeld and Theme.Risk or Theme.SilentCol
+			local lineCol = (rmbHeld or Config.DesyncRagebot) and Theme.Risk or Theme.SilentCol
 
 			silentLine.Visible = true
 			silentLine.BackgroundColor3 = lineCol
@@ -2705,7 +2736,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 			local col = activeAccent
 			if bestTgt and t.id == bestTgt.id then
-				col = rmbHeld and Theme.Risk or Theme.SilentCol
+				col = (rmbHeld or Config.DesyncRagebot) and Theme.Risk or Theme.SilentCol
 			end
 
 			it.Box.Visible = Config.ESPBox == true
