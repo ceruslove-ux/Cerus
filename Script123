@@ -1,5 +1,5 @@
 --!strict
--- Roblox Studio LocalScript: 5-Tab Hub + Manual AntiCheat Bypass Toggle + Aimbot/SilentAim Split + Triggerbot + NoSpread
+-- Roblox Studio LocalScript: PC Hub + Custom Blue Cursor + Head Silent Aim + NoSpread + Spinbot + Triggerbot
 -- Place inside: StarterPlayer -> StarterPlayerScripts
 
 local Players = game:GetService("Players")
@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local TeleportService = game:GetService("TeleportService")
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local Stats = game:GetService("Stats")
@@ -27,7 +28,7 @@ end)
 -------------------------------------------------------------------------
 local TEXT: {[string]: {[string]: string}} = {
 	["English"] = {
-		Title = "Title Here | Ultimate Hub",
+		Title = "Title Here | PC Combat Hub",
 		TabCombat = "Combat",
 		TabMove = "Movement",
 		TabWorld = "World & Fun",
@@ -35,7 +36,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "Settings",
 
 		SecAimbot = "Aimbot Group",
-		SecSilentAim = "Silent Aim Group",
+		SecSilentAim = "Silent Aim & Spinbot",
 		SecCombatR = "Triggerbot, NoSpread & ESP",
 		SecMoveL = "Flight, Speed & Teleport",
 		SecMoveR = "Advanced Physics & Parkour",
@@ -43,7 +44,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		SecWorldR = "World, X-Ray & Lighting",
 		SecVisL = "HUD, Crosshair & Camera",
 		SecVisR = "Chams, Blur & Resolution",
-		SecConfig = "Config",
+		SecConfig = "Config & JSON",
 		SecMain = "Main & Security",
 		SecTheme = "Custom Theme",
 
@@ -53,8 +54,9 @@ local TEXT: {[string]: {[string]: string}} = {
 		Save = "Save",
 		Create = "Create",
 		Delete = "Delete",
+		ExportJson = "Dump Config Log",
 
-		OpenClose = "Open / Close",
+		OpenClose = "Open / Close [RShift]",
 		RejoinServer = "Rejoin Server",
 		RejoinGame = "Rejoin Game",
 		Unload = "Unload",
@@ -75,8 +77,9 @@ local TEXT: {[string]: {[string]: string}} = {
 		ShowFOV = "Show FOV Circle",
 		FOVRadius = "FOV Radius",
 
-		-- Silent Aim Group
-		SilentAim = "Silent Aim (FOV)",
+		-- Silent Aim & Spinbot Group
+		SilentAim = "Head Silent Aim (No Look Needed)",
+		TargetPriority = "Target Priority Mode",
 		SilentTargetPart = "Silent Target Part",
 		Prediction = "Ballistic Prediction",
 		BulletSpeed = "Projectile Speed",
@@ -84,12 +87,16 @@ local TEXT: {[string]: {[string]: string}} = {
 		StickyTarget = "Sticky Target Lock",
 		SilentWallCheck = "Wall Check",
 		ShowSilentLine = "Show Silent Line & Marker",
+		Spinbot = "Spinbot (Character Spin)",
+		SpinSpeed = "Spinbot Speed",
 
 		-- Triggerbot, NoSpread & ESP
 		Triggerbot = "Auto Triggerbot",
+		TriggerRmbOnly = "Trigger Only on RMB Hold",
 		TriggerDelay = "Trigger Delay (s)",
-		NoSpread = "No Spread / Recoil Stabilizer",
-		SpreadStrength = "Spread Reduction",
+		NoSpread = "No Spread (Remove Spread)",
+		SpreadStrength = "Spread Removal Strength",
+		RecoilRecovery = "Recoil Recovery Speed",
 		HitboxExpand = "Head Hitbox Expander",
 		HitboxSize = "Hitbox Size",
 		AutoFire = "Auto Fire on Lock",
@@ -119,8 +126,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		JumpPower = "JumpPower",
 		OrbitTarget = "Orbit Closest Target",
 		OrbitRadius = "Orbit Radius",
-		Spinbot = "Spinbot (Spin Hack)",
-		SpinSpeed = "Spin Speed",
 
 		-- World & Fun
 		MagnetPull = "Blackhole Magnet (NPCs)",
@@ -160,11 +165,12 @@ local TEXT: {[string]: {[string]: string}} = {
 		MsgLang = "Language: English",
 		MsgSaved = "Saved: ",
 		MsgLoaded = "Loaded: ",
+		MsgJson = "Config JSON printed to Output console.",
 		MsgAdmin = "Admin detected! Hopping server...",
 		MsgStudioHop = "Note: Server teleport is limited in Studio Play.",
 	},
 	["한국어"] = {
-		Title = "Title Here | 얼티밋 허브",
+		Title = "Title Here | PC 컴뱃 허브",
 		TabCombat = "전투 / 에임",
 		TabMove = "이동 / 물리",
 		TabWorld = "월드 / 신기능",
@@ -172,7 +178,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "설정 / 보안",
 
 		SecAimbot = "에임봇 그룹 (Aimbot)",
-		SecSilentAim = "사일런트 에임 그룹 (Silent Aim)",
+		SecSilentAim = "사일런트 에임 & 스핀봇",
 		SecCombatR = "트리거봇 · 노스프레드 · ESP",
 		SecMoveL = "플라이 · 스피드 · 순간이동",
 		SecMoveR = "특수 물리 · 벽타기 · 공중발판",
@@ -180,7 +186,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		SecWorldR = "월드 · X-Ray 투시 · 조명",
 		SecVisL = "크로스헤어 · FPS · 카메라",
 		SecVisR = "채색 · 모션블러 · 해상도",
-		SecConfig = "설정 프리셋",
+		SecConfig = "설정 프리셋 및 JSON",
 		SecMain = "메인 제어 및 보안",
 		SecTheme = "커스텀 테마",
 
@@ -190,8 +196,9 @@ local TEXT: {[string]: {[string]: string}} = {
 		Save = "저장",
 		Create = "새로 생성",
 		Delete = "삭제",
+		ExportJson = "JSON 콘솔 출력",
 
-		OpenClose = "창 열기 / 닫기",
+		OpenClose = "메뉴 열기/닫기 [RShift]",
 		RejoinServer = "현재 서버 재접속",
 		RejoinGame = "게임 재접속",
 		Unload = "스크립트 종료",
@@ -212,8 +219,9 @@ local TEXT: {[string]: {[string]: string}} = {
 		ShowFOV = "FOV 원 표시",
 		FOVRadius = "FOV 원 반지름",
 
-		-- 사일런트 에임 그룹
-		SilentAim = "사일런트 에임 (FOV)",
+		-- 사일런트 에임 & 스핀봇 그룹
+		SilentAim = "헤드 사일런트 에임 (시선 무관 명중)",
+		TargetPriority = "타겟 우선순위 기준",
 		SilentTargetPart = "조준 부위 선택",
 		Prediction = "탄속·중력 궤적 예측",
 		BulletSpeed = "예측 탄속 (Stud/s)",
@@ -221,12 +229,16 @@ local TEXT: {[string]: {[string]: string}} = {
 		StickyTarget = "타겟 고정 유지 (Sticky Lock)",
 		SilentWallCheck = "벽 가림 체크",
 		ShowSilentLine = "사일런트 선 및 마커 표시",
+		Spinbot = "스핀봇 (캐릭터 회전)",
+		SpinSpeed = "스핀봇 회전 속도",
 
 		-- 트리거봇, 노스프레드 & ESP
 		Triggerbot = "자동 발사 트리거봇 (Triggerbot)",
+		TriggerRmbOnly = "우클릭 조준 시에만 트리거 발사",
 		TriggerDelay = "트리거 발사 딜레이 (초)",
-		NoSpread = "노스프레드 / 반동 억제 (No Spread)",
-		SpreadStrength = "스프레드 억제 강도",
+		NoSpread = "노스프레드 (탄퍼짐 제거)",
+		SpreadStrength = "탄퍼짐 제거 강도",
+		RecoilRecovery = "반동 복구 속도",
 		HitboxExpand = "적 머리 히트박스 확장",
 		HitboxSize = "히트박스 크기",
 		AutoFire = "조준 시 자동 발사",
@@ -256,8 +268,6 @@ local TEXT: {[string]: {[string]: string}} = {
 		JumpPower = "점프 파워",
 		OrbitTarget = "타겟 주위 고속 공전",
 		OrbitRadius = "공전 반지름",
-		Spinbot = "스핀핵 (고속 회전)",
-		SpinSpeed = "스핀 속도",
 
 		-- 월드 / 신기능
 		MagnetPull = "블랙홀 자석 (주변 NPC 끌어오기)",
@@ -286,7 +296,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		ResMode = "해상도 비율",
 		ResScale = "해상도 스케일",
 		Scanlines = "레트로 스캔라인",
-		BlueCursor = "PC 메뉴 열릴 때 파란 마우스",
+		BlueCursor = "PC 메뉴 파란 마우스 커서 표시",
 		AntiCheatBypass = "안티치트 가드 (직접 켜기 · 기본 꺼짐)",
 		BlockedRemotes = "차단 리모트 키워드",
 		AutoHop = "보안: 관리자 감지 시 서버 이동",
@@ -297,6 +307,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		MsgLang = "언어가 한국어로 변경되었습니다",
 		MsgSaved = "저장됨: ",
 		MsgLoaded = "불러옴: ",
+		MsgJson = "설정 JSON이 출력 창(Output)에 기록되었습니다.",
 		MsgAdmin = "관리자 감지! 다른 서버로 이동 시도...",
 		MsgStudioHop = "참고: 스튜디오 Play에서는 서버 이동이 제한될 수 있습니다.",
 	},
@@ -369,26 +380,31 @@ local Config: {[string]: any} = {
 
 	-- Aimbot Group
 	TeamCheck = true,
-	Aimbot = true,
+	Aimbot = false,
 	AimSmooth = 0.35,
 	ShowFOV = true,
-	FOVRadius = 180,
+	FOVRadius = 220,
 
-	-- Silent Aim Group
+	-- Silent Aim & Spinbot Group
 	SilentAim = true,
-	SilentTargetPart = "Auto Best",
+	TargetPriority = "FOV Center",
+	SilentTargetPart = "Head", -- 헤드 기본 조준
 	Prediction = true,
-	BulletSpeed = 850,
-	BulletDrop = 0.15,
+	BulletSpeed = 1200,
+	BulletDrop = 0.12,
 	StickyTarget = true,
-	SilentWallCheck = true,
+	SilentWallCheck = false, -- 시선/벽과 무관하게 헤드 포착 가능하도록 기본 false
 	ShowSilentLine = true,
+	Spinbot = false,
+	SpinSpeed = 30,
 
 	-- Triggerbot, NoSpread & ESP
 	Triggerbot = true,
-	TriggerDelay = 0.04,
+	TriggerRmbOnly = false,
+	TriggerDelay = 0.02,
 	NoSpread = true,
 	SpreadStrength = 1.0,
+	RecoilRecovery = 16,
 	HitboxExpand = false,
 	HitboxSize = 4,
 	AutoFire = false,
@@ -418,8 +434,6 @@ local Config: {[string]: any} = {
 	JumpPower = 80,
 	OrbitTarget = false,
 	OrbitRadius = 8,
-	Spinbot = false,
-	SpinSpeed = 25,
 
 	-- World & Fun
 	MagnetPull = false,
@@ -538,6 +552,11 @@ local function notify(msg: string)
 end
 
 -- Manual Anti-Cheat Guard (Active only when Config.AntiCheatBypass == true)
+local guardStats = {
+	remoteHits = 0,
+	promptHits = 0,
+}
+
 local function isBlockedKeyword(name: string): boolean
 	local lowerName = string.lower(name)
 	for kw in string.gmatch(string.lower(tostring(Config.BlockedRemotes or "")), "[^,%s]+") do
@@ -559,7 +578,7 @@ local function startBackgroundGuard()
 			if inst:IsA("RemoteEvent") then
 				trackConn(inst.OnClientEvent:Connect(function()
 					if Config.AntiCheatBypass and isBlockedKeyword(inst.Name) then
-						-- 로컬 이벤트 수신 감지만 수행
+						guardStats.remoteHits += 1
 					end
 				end))
 			end
@@ -571,6 +590,16 @@ local function startBackgroundGuard()
 
 		trackConn(ReplicatedStorage.DescendantAdded:Connect(function(d)
 			bindRemote(d)
+		end))
+
+		trackConn(pGui.DescendantAdded:Connect(function(desc)
+			if not Config.AntiCheatBypass then return end
+			if desc:IsA("TextLabel") then
+				local txt = string.lower(desc.Text)
+				if string.find(txt, "kick", 1, true) or string.find(txt, "anticheat", 1, true) then
+					guardStats.promptHits += 1
+				end
+			end
 		end))
 	end)
 end
@@ -763,7 +792,7 @@ Players.PlayerAdded:Connect(checkAdmin)
 for _, p in ipairs(Players:GetPlayers()) do checkAdmin(p) end
 
 -------------------------------------------------------------------------
--- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, TRIGGERBOT & NOSPREAD
+-- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, SPINBOT, TRIGGERBOT & NOSPREAD
 -------------------------------------------------------------------------
 local defaultGravity = Workspace.Gravity
 local origAmbient = Lighting.Ambient
@@ -777,6 +806,8 @@ local orbitAngle = 0
 local cineAngle = 0
 local freeCamPos: Vector3? = nil
 local lastSafePos: Vector3? = nil
+local recoilOffsetPitch = 0
+local recoilOffsetYaw = 0
 
 local function isTeammate(plr: Player): boolean
 	if not Config.TeamCheck then return false end
@@ -979,16 +1010,19 @@ local function applyHitbox(head: BasePart?, on: boolean, sz: number)
 	end
 end
 
--- No Spread Stabilizer for Tool NumberValues / Attributes
+-- No Spread: 탄퍼짐/확산/반동 수치 제거
 local function applyNoSpread(char: Model)
 	if not Config.NoSpread then return end
 	local mult = math.clamp(1 - (Config.SpreadStrength or 1.0), 0, 1)
 	for _, tool in ipairs(char:GetChildren()) do
 		if tool:IsA("Tool") then
 			for _, desc in ipairs(tool:GetDescendants()) do
-				if desc:IsA("NumberValue") then
+				if desc:IsA("NumberValue") or desc:IsA("IntValue") then
 					local lower = string.lower(desc.Name)
-					if string.find(lower, "spread", 1, true) or string.find(lower, "recoil", 1, true) then
+					if string.find(lower, "spread", 1, true)
+						or string.find(lower, "bloom", 1, true)
+						or string.find(lower, "hipfire", 1, true)
+						or string.find(lower, "recoil", 1, true) then
 						desc.Value = desc.Value * mult
 					end
 				end
@@ -997,7 +1031,7 @@ local function applyNoSpread(char: Model)
 	end
 end
 
--- Silent Aim State & Ballistic Prediction
+-- Silent Aim State & Ballistic Prediction (Head 우선)
 local silentTargetPart: BasePart? = nil
 local silentTargetId: string? = nil
 local silentAimPos: Vector3? = nil
@@ -1015,16 +1049,16 @@ local function hasLineOfSight(fromPos: Vector3, toPart: BasePart, targetModel: M
 end
 
 local function selectBestHitPart(model: Model, head: BasePart?, root: BasePart): BasePart?
-	local mode = Config.SilentTargetPart or "Auto Best"
+	local mode = Config.SilentTargetPart or "Head"
 	local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
 	local torsoPart = (torso and torso:IsA("BasePart")) and torso or root
 
 	if mode == "Head" then
-		if not head then return nil end
-		if Config.SilentWallCheck and not hasLineOfSight(Camera.CFrame.Position, head, model) then
+		local chosen = head or torsoPart
+		if Config.SilentWallCheck and not hasLineOfSight(Camera.CFrame.Position, chosen, model) then
 			return nil
 		end
-		return head
+		return chosen
 	elseif mode == "Torso" then
 		if Config.SilentWallCheck and not hasLineOfSight(Camera.CFrame.Position, torsoPart, model) then
 			return nil
@@ -1035,7 +1069,6 @@ local function selectBestHitPart(model: Model, head: BasePart?, root: BasePart):
 		if head then table.insert(candidates, head) end
 		if torsoPart then table.insert(candidates, torsoPart) end
 		if root and root ~= torsoPart then table.insert(candidates, root) end
-
 		if not Config.SilentWallCheck then
 			return candidates[1]
 		end
@@ -1052,24 +1085,24 @@ local function getPredictedAimPos(part: BasePart): Vector3
 	if not Config.Prediction then return part.Position end
 	local camPos = Camera.CFrame.Position
 	local dist = (part.Position - camPos).Magnitude
-	local speed = math.max(Config.BulletSpeed or 850, 120)
-	local t = math.clamp(dist / speed, 0, 0.45)
+	local speed = math.max(Config.BulletSpeed or 1200, 120)
+	local t = math.clamp(dist / speed, 0, 0.5)
 
 	local vel = part.AssemblyLinearVelocity
 	local estPos = part.Position + vel * t
 	local refinedDist = (estPos - camPos).Magnitude
-	t = math.clamp(refinedDist / speed, 0, 0.45)
+	t = math.clamp(refinedDist / speed, 0, 0.5)
 
-	local dropOffset = Vector3.new(0, 0.5 * Workspace.Gravity * (t * t) * (Config.BulletDrop or 0.15), 0)
+	local dropOffset = Vector3.new(0, 0.5 * Workspace.Gravity * (t * t) * (Config.BulletDrop or 0.12), 0)
 	return part.Position + vel * t + dropOffset
 end
 
-local function snapCharacterToSilentTarget()
-	if not (Config.SilentAim or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)) then return end
-	if not silentAimPos then return end
+-- 시선을 돌리지 않고도 사일런트 에임 타겟 헤드 방향으로 캐릭터/발사 기준을 정렬
+local function alignToSilentTarget()
+	if not Config.SilentAim or not silentAimPos then return end
 	local char = LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
+	if root and root:IsA("BasePart") and not Config.Spinbot then
 		local flatTarget = Vector3.new(silentAimPos.X, root.Position.Y, silentAimPos.Z)
 		if (flatTarget - root.Position).Magnitude > 0.05 then
 			root.CFrame = CFrame.lookAt(root.Position, flatTarget)
@@ -1084,7 +1117,11 @@ local function hookCharacterTools(char: Model)
 			hookedTools[d] = true
 			d.Activated:Connect(function()
 				applyNoSpread(char)
-				snapCharacterToSilentTarget()
+				alignToSilentTarget()
+				if Config.NoSpread then
+					recoilOffsetPitch = math.min(recoilOffsetPitch + 0.01, 0.05)
+					recoilOffsetYaw += (math.random() - 0.5) * 0.006
+				end
 			end)
 		end
 	end
@@ -1123,7 +1160,7 @@ Mouse.Button1Down:Connect(function()
 
 	if not Config.MenuOpen then
 		if LocalPlayer.Character then applyNoSpread(LocalPlayer.Character) end
-		snapCharacterToSilentTarget()
+		alignToSilentTarget()
 	end
 end)
 
@@ -1968,7 +2005,7 @@ local function addColorRow(parent: ScrollingFrame, label: string, getC: () -> Co
 end
 
 -------------------------------------------------------------------------
--- 8. POPULATE ALL 5 TABS (AIMBOT & SILENT AIM SPLIT GROUP BOXES)
+-- 8. POPULATE ALL 5 TABS
 -------------------------------------------------------------------------
 local pCombat = createTab("Combat", "TabCombat", 128)
 local pMove = createTab("Movement", "TabMove", 128)
@@ -1988,29 +2025,34 @@ local function refreshAll()
 	syncPcCursor()
 end
 
--- TAB 1: COMBAT (Left Column Split into Aimbot Group + Silent Aim Group)
-local sAimbot = makeSec(pCombat, "SecAimbot", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.36, 0))
+-- TAB 1: COMBAT (Aimbot Group + Silent Aim & Spinbot Group + Triggerbot/NoSpread/ESP)
+local sAimbot = makeSec(pCombat, "SecAimbot", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.30, 0))
 addToggle(sAimbot, "TeamCheck", "TeamCheck")
 addToggle(sAimbot, "Aimbot", "Aimbot")
 addSlider(sAimbot, "AimSmooth", "AimSmooth", 0.05, 1.0, 0.05, "")
 addToggle(sAimbot, "ShowFOV", "ShowFOV")
-addSlider(sAimbot, "FOVRadius", "FOVRadius", 30, 500, 5, "px")
+addSlider(sAimbot, "FOVRadius", "FOVRadius", 30, 600, 5, "px")
 
-local sSilentAim = makeSec(pCombat, "SecSilentAim", UDim2.fromScale(0, 0.38), UDim2.new(0.49, 0, 0.62, 0))
+local sSilentAim = makeSec(pCombat, "SecSilentAim", UDim2.fromScale(0, 0.315), UDim2.new(0.49, 0, 0.685, 0))
 addToggle(sSilentAim, "SilentAim", "SilentAim")
-addDropdown(sSilentAim, "SilentTargetPart", "SilentTargetPart", function() return {"Auto Best", "Head", "Torso"} end)
+addDropdown(sSilentAim, "TargetPriority", "TargetPriority", function() return {"FOV Center", "Nearest 3D", "Lowest HP"} end)
+addDropdown(sSilentAim, "SilentTargetPart", "SilentTargetPart", function() return {"Head", "Auto Best", "Torso"} end)
 addToggle(sSilentAim, "StickyTarget", "StickyTarget")
 addToggle(sSilentAim, "Prediction", "Prediction")
-addSlider(sSilentAim, "BulletSpeed", "BulletSpeed", 150, 2500, 50, "")
+addSlider(sSilentAim, "BulletSpeed", "BulletSpeed", 200, 3500, 50, "")
 addSlider(sSilentAim, "BulletDrop", "BulletDrop", 0, 1.0, 0.05, "")
 addToggle(sSilentAim, "SilentWallCheck", "SilentWallCheck")
 addToggle(sSilentAim, "ShowSilentLine", "ShowSilentLine")
+addToggle(sSilentAim, "Spinbot", "Spinbot")
+addSlider(sSilentAim, "SpinSpeed", "SpinSpeed", 5, 120, 5, "")
 
 local sCombR = makeSec(pCombat, "SecCombatR", UDim2.fromScale(0.51, 0), UDim2.new(0.49, 0, 1, 0))
 addToggle(sCombR, "Triggerbot", "Triggerbot")
+addToggle(sCombR, "TriggerRmbOnly", "TriggerRmbOnly")
 addSlider(sCombR, "TriggerDelay", "TriggerDelay", 0.01, 0.35, 0.01, "s")
 addToggle(sCombR, "NoSpread", "NoSpread")
 addSlider(sCombR, "SpreadStrength", "SpreadStrength", 0.1, 1.0, 0.05, "x")
+addSlider(sCombR, "RecoilRecovery", "RecoilRecovery", 2, 30, 1, "/s")
 addToggle(sCombR, "AutoFire", "AutoFire")
 addToggle(sCombR, "HitboxExpand", "HitboxExpand")
 addSlider(sCombR, "HitboxSize", "HitboxSize", 2, 12, 0.5, "st")
@@ -2043,8 +2085,6 @@ addToggle(sMoveR, "AutoBhop", "AutoBhop")
 addToggle(sMoveR, "AntiVoid", "AntiVoid")
 addToggle(sMoveR, "OrbitTarget", "OrbitTarget")
 addSlider(sMoveR, "OrbitRadius", "OrbitRadius", 3, 25, 1, "")
-addToggle(sMoveR, "Spinbot", "Spinbot")
-addSlider(sMoveR, "SpinSpeed", "SpinSpeed", 5, 100, 5, "")
 
 -- TAB 3: WORLD & FUN
 local sWldL = makeSec(pWorld, "SecWorldL", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 1, 0))
@@ -2095,8 +2135,8 @@ addDropdown(sVisR, "ResMode", "ResMode", function() return {"Native", "16:9", "4
 addSlider(sVisR, "ResScale", "ResScale", 50, 100, 5, "%", applyResolution)
 addToggle(sVisR, "Scanlines", "Scanlines", applyResolution)
 
--- TAB 5: SETTINGS, PC BLUE CURSOR & MANUAL ANTI-CHEAT TOGGLE
-local sCfg = makeSec(pSettings, "SecConfig", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.29, 0))
+-- TAB 5: SETTINGS, CONFIG JSON & MANUAL ANTI-CHEAT TOGGLE
+local sCfg = makeSec(pSettings, "SecConfig", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.34, 0))
 addInput(sCfg, "ConfigName", "ConfigName")
 addDropdown(sCfg, "ConfigDrop", "SelectedConfig", function()
 	local arr = {"none"}
@@ -2131,7 +2171,17 @@ end, "Delete", function()
 	end
 end)
 
-local sMain = makeSec(pSettings, "SecMain", UDim2.fromScale(0, 0.305), UDim2.new(0.49, 0, 0.695, 0))
+addButton(sCfg, "ExportJson", function()
+	local ok, encoded = pcall(function()
+		return HttpService:JSONEncode(cloneCfg())
+	end)
+	if ok and encoded then
+		print("[PC Combat Hub Config JSON]: " .. encoded)
+		notify(tr("MsgJson"))
+	end
+end)
+
+local sMain = makeSec(pSettings, "SecMain", UDim2.fromScale(0, 0.355), UDim2.new(0.49, 0, 0.645, 0))
 addToggle(sMain, "BlueCursor", "BlueCursor", syncPcCursor)
 addToggle(sMain, "AntiCheatBypass", "AntiCheatBypass")
 addInput(sMain, "BlockedRemotes", "BlockedRemotes")
@@ -2348,6 +2398,15 @@ RunService.RenderStepped:Connect(function(dt: number)
 	autoFireCool = math.max(0, autoFireCool - dt)
 	triggerCool = math.max(0, triggerCool - dt)
 
+	if Config.NoSpread and (recoilOffsetPitch > 0 or math.abs(recoilOffsetYaw) > 0) then
+		local recRate = math.clamp(dt * (Config.RecoilRecovery or 16), 0, 1)
+		recoilOffsetPitch *= (1 - recRate)
+		recoilOffsetYaw *= (1 - recRate)
+	else
+		recoilOffsetPitch = 0
+		recoilOffsetYaw = 0
+	end
+
 	if blueCursorFrame.Visible then
 		local mLoc = UserInputService:GetMouseLocation()
 		blueCursorFrame.Position = UDim2.fromOffset(mLoc.X, mLoc.Y)
@@ -2500,6 +2559,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local bestPart: BasePart? = nil
 	local bestTgt: Tgt? = nil
 	local bestScore = math.huge
+	local prio = Config.TargetPriority or "FOV Center"
 
 	for _, t in ipairs(targets) do
 		applyHitbox(t.head, Config.HitboxExpand == true, Config.HitboxSize)
@@ -2509,7 +2569,15 @@ RunService.RenderStepped:Connect(function(dt: number)
 			if onSc and vp.Z > 0 then
 				local screenDist = (Vector2.new(vp.X, vp.Y) - center).Magnitude
 				if screenDist <= Config.FOVRadius then
-					local score = screenDist + (vp.Z * 0.05)
+					local score = screenDist
+					if prio == "Nearest 3D" then
+						score = vp.Z * 2.5 + screenDist * 0.25
+					elseif prio == "Lowest HP" then
+						score = t.hum.Health * 1.8 + screenDist * 0.35
+					else
+						score = screenDist + (vp.Z * 0.04)
+					end
+
 					if Config.StickyTarget and silentTargetId == t.id then
 						score *= 0.65
 					end
@@ -2541,12 +2609,13 @@ RunService.RenderStepped:Connect(function(dt: number)
 			Camera.CFrame = Camera.CFrame:Lerp(goal, math.clamp(Config.AimSmooth, 0.05, 1))
 		end
 
-		-- Triggerbot: 타겟 포착 시 설정된 딜레이마다 자동 발사
-		if Config.Triggerbot and triggerCool <= 0 and not Config.MenuOpen and char then
+		local triggerAllowed = Config.Triggerbot and (not Config.TriggerRmbOnly or rmbHeld)
+		if triggerAllowed and triggerCool <= 0 and not Config.MenuOpen and char then
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
-				triggerCool = math.max(Config.TriggerDelay or 0.04, 0.01)
-				snapCharacterToSilentTarget()
+				triggerCool = math.max(Config.TriggerDelay or 0.02, 0.01)
+				applyNoSpread(char)
+				alignToSilentTarget()
 				tool:Activate()
 			end
 		end
@@ -2554,8 +2623,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 		if Config.AutoFire and autoFireCool <= 0 and char then
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
-				autoFireCool = 0.16
-				snapCharacterToSilentTarget()
+				autoFireCool = 0.14
+				applyNoSpread(char)
+				alignToSilentTarget()
 				tool:Activate()
 			end
 		end
