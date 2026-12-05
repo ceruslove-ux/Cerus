@@ -1,5 +1,5 @@
 --!strict
--- Roblox Studio LocalScript: Arrow Mouse Cursor + Desync Ragebot + Head Prone Attack (Combat Tab)
+-- Roblox Studio LocalScript: Desync Fix + Head TP Auto Fire + Anti-Cheat Guard + Arrow Cursor
 -- Place inside: StarterPlayer -> StarterPlayerScripts
 
 local Players = game:GetService("Players")
@@ -36,7 +36,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "Settings",
 
 		SecAimbot = "Aimbot Group",
-		SecSilentAim = "Silent Aim, Desync & Prone",
+		SecSilentAim = "Silent Aim, Ragebot & Head TP",
 		SecCombatR = "Triggerbot, NoSpread & ESP",
 		SecMoveL = "Flight, Speed & Teleport",
 		SecMoveR = "Advanced Physics & Parkour",
@@ -89,8 +89,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		SpinSpeed = "Spinbot Speed",
 		DesyncRagebot = "Desync Ragebot",
 		DesyncPower = "Desync Offset Power",
-		HeadProneAttack = "Prone Above Head & Attack",
-		HeadProneHeight = "Above Head Height",
+		HeadProneAttack = "Head TP & Auto Fire",
+		HeadProneHeight = "Above Head Offset",
 
 		Triggerbot = "Auto Triggerbot",
 		TriggerRmbOnly = "Trigger Only on RMB Hold",
@@ -154,8 +154,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		Scanlines = "Retro Scanlines",
 		BlueCursor = "Arrow Mouse Cursor on Library",
 		DotSize = "Arrow Cursor Size",
-		AntiCheatBypass = "Manual Anti-Cheat Guard (Off by default)",
-		BlockedRemotes = "Blocked Remote Keywords",
+		AntiCheatBypass = "Kick/Ban Guard (Anti-Cheat)",
+		BlockedRemotes = "Kick/Ban Watch Keywords",
 		AutoHop = "Security: Auto Hop Admin",
 		HopNow = "Security: Hop Server Now",
 		AdminKeywords = "Admin Keywords",
@@ -167,6 +167,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		MsgJson = "Config JSON printed to Output console.",
 		MsgAdmin = "Admin detected! Hopping server...",
 		MsgStudioHop = "Note: Server teleport is limited in Studio Play.",
+		MsgGuardHit = "Kick/Ban alert intercepted: ",
 	},
 	["한국어"] = {
 		Title = "Title Here | 컴뱃 라이브러리",
@@ -177,7 +178,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		TabSettings = "설정 / 보안",
 
 		SecAimbot = "에임봇 그룹 (Aimbot)",
-		SecSilentAim = "사일런트 · 디싱크 레이지 · 머리 눕기",
+		SecSilentAim = "사일런트 · 디싱크 레이지 · 적 머리 TP",
 		SecCombatR = "트리거봇 · 노스프레드 · ESP",
 		SecMoveL = "플라이 · 스피드 · 순간이동",
 		SecMoveR = "특수 물리 · 벽타기 · 공중발판",
@@ -230,8 +231,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		SpinSpeed = "스핀봇 회전 속도",
 		DesyncRagebot = "디싱크 레이지봇 (Desync Ragebot)",
 		DesyncPower = "디싱크 오프셋 강도",
-		HeadProneAttack = "상대 머리 위 누워서 공격",
-		HeadProneHeight = "상대 머리 위 높이",
+		HeadProneAttack = "적 머리 TP & 자동발사",
+		HeadProneHeight = "적 머리 위 높이",
 
 		Triggerbot = "트리거봇 (자동 발사)",
 		TriggerRmbOnly = "우클릭 조준 시에만 트리거 발사",
@@ -295,8 +296,8 @@ local TEXT: {[string]: {[string]: string}} = {
 		Scanlines = "레트로 스캔라인",
 		BlueCursor = "라이브러리 열릴 때 마우스 커서 표시",
 		DotSize = "마우스 커서 크기",
-		AntiCheatBypass = "안티치트 가드 (직접 켜기 · 기본 꺼짐)",
-		BlockedRemotes = "차단 리모트 키워드",
+		AntiCheatBypass = "킥/밴 우회 가드 (Anti-Cheat)",
+		BlockedRemotes = "킥/밴 감지 키워드",
 		AutoHop = "보안: 관리자 감지 시 서버 이동",
 		HopNow = "보안: 즉시 다른 서버 이동",
 		AdminKeywords = "관리자 감지 키워드",
@@ -308,6 +309,7 @@ local TEXT: {[string]: {[string]: string}} = {
 		MsgJson = "설정 JSON이 출력 창(Output)에 기록되었습니다.",
 		MsgAdmin = "관리자 감지! 다른 서버로 이동 시도...",
 		MsgStudioHop = "참고: 스튜디오 Play에서는 서버 이동이 제한될 수 있습니다.",
+		MsgGuardHit = "킥/밴 신호 감지됨: ",
 	},
 }
 
@@ -381,9 +383,9 @@ local Config: {[string]: any} = {
 	Aimbot = true,
 	AimSmooth = 0.45,
 	ShowFOV = true,
-	FOVRadius = 260,
+	FOVRadius = 320,
 
-	-- Silent Aim, Desync Ragebot & Head Prone Group
+	-- Silent Aim, Desync Ragebot & Head TP Auto Fire Group
 	SilentAim = true,
 	TargetPriority = "FOV Center",
 	SilentTargetPart = "Head",
@@ -394,11 +396,11 @@ local Config: {[string]: any} = {
 	SilentWallCheck = false,
 	ShowSilentLine = true,
 	Spinbot = false,
-	SpinSpeed = 35,
-	DesyncRagebot = false,
-	DesyncPower = 4.5,
+	SpinSpeed = 40,
+	DesyncRagebot = true,
+	DesyncPower = 5.0,
 	HeadProneAttack = false,
-	HeadProneHeight = 3.2,
+	HeadProneHeight = 3.5,
 
 	-- Triggerbot, NoSpread & ESP
 	Triggerbot = true,
@@ -409,7 +411,7 @@ local Config: {[string]: any} = {
 	RecoilRecovery = 18,
 	HitboxExpand = false,
 	HitboxSize = 4,
-	AutoFire = false,
+	AutoFire = true,
 	TargetNPC = true,
 	ESPEnabled = true,
 	ESPBox = true,
@@ -450,7 +452,7 @@ local Config: {[string]: any} = {
 	TimeHour = 14,
 	CineSpin = false,
 
-	-- Visuals, Arrow Mouse Cursor & Manual Anti-Cheat Guard (Off by default)
+	-- Visuals, Arrow Mouse Cursor & Kick/Ban Guard
 	Crosshair = false,
 	FpsHud = false,
 	CamFOV = 70,
@@ -465,7 +467,7 @@ local Config: {[string]: any} = {
 	Scanlines = false,
 	BlueCursor = true,
 	DotSize = 22,
-	AntiCheatBypass = false, -- 직접 켜기 전까지 비활성화 유지
+	AntiCheatBypass = true,
 	BlockedRemotes = "kick,ban,anticheat,ac_check,detect,flag,punish",
 	AutoHop = false,
 	AlertSound = true,
@@ -492,7 +494,7 @@ local function applyCfg(snap: {[string]: any})
 end
 
 -------------------------------------------------------------------------
--- 3. GUI ROOT, MANUAL ANTI-CHEAT GUARD & ARROW MOUSE CURSOR
+-- 3. GUI ROOT, KICK/BAN GUARD & ARROW MOUSE CURSOR
 -------------------------------------------------------------------------
 local pGui = LocalPlayer:WaitForChild("PlayerGui")
 local old = pGui:FindFirstChild("ScreenshotHubGui")
@@ -554,10 +556,11 @@ local function notify(msg: string)
 	end)
 end
 
--- Manual Anti-Cheat Guard (Active only when Config.AntiCheatBypass == true)
+-- Kick / Ban Guard (Active when Config.AntiCheatBypass == true)
 local guardStats = {
 	remoteHits = 0,
 	promptHits = 0,
+	lastAlertClock = 0,
 }
 
 local function isBlockedKeyword(name: string): boolean
@@ -568,6 +571,13 @@ local function isBlockedKeyword(name: string): boolean
 		end
 	end
 	return false
+end
+
+local function alertGuardHit(labelText: string)
+	local now = os.clock()
+	if now - guardStats.lastAlertClock < 2.0 then return end
+	guardStats.lastAlertClock = now
+	notify(tr("MsgGuardHit") .. labelText)
 end
 
 local guardConnections: {RBXScriptConnection} = {}
@@ -582,6 +592,7 @@ local function startBackgroundGuard()
 				trackConn(inst.OnClientEvent:Connect(function()
 					if Config.AntiCheatBypass and isBlockedKeyword(inst.Name) then
 						guardStats.remoteHits += 1
+						alertGuardHit(inst.Name)
 					end
 				end))
 			end
@@ -599,8 +610,9 @@ local function startBackgroundGuard()
 			if not Config.AntiCheatBypass then return end
 			if desc:IsA("TextLabel") then
 				local txt = string.lower(desc.Text)
-				if string.find(txt, "kick", 1, true) or string.find(txt, "anticheat", 1, true) then
+				if string.find(txt, "kick", 1, true) or string.find(txt, "ban", 1, true) or string.find(txt, "anticheat", 1, true) then
 					guardStats.promptHits += 1
+					alertGuardHit(desc.Name)
 				end
 			end
 		end))
@@ -609,7 +621,7 @@ end
 
 startBackgroundGuard()
 
--- 마우스 화살표 모양 커서 (동그란 점 대신 화살표 이미지/기호로 표시)
+-- 마우스 화살표 모양 커서 (라이브러리 열릴 때 표시)
 local arrowCursorLabel = Instance.new("ImageLabel")
 arrowCursorLabel.Name = "LibraryMouseArrowCursor"
 arrowCursorLabel.Size = UDim2.fromOffset(Config.DotSize, Config.DotSize)
@@ -794,7 +806,7 @@ Players.PlayerAdded:Connect(checkAdmin)
 for _, p in ipairs(Players:GetPlayers()) do checkAdmin(p) end
 
 -------------------------------------------------------------------------
--- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, DESYNC RAGEBOT & PRONE
+-- 4. TEAM CHECK, MOVEMENT, WORLD MODS, SILENT AIM, DESYNC RAGEBOT & HEAD TP
 -------------------------------------------------------------------------
 local defaultGravity = Workspace.Gravity
 local origAmbient = Lighting.Ambient
@@ -2035,7 +2047,7 @@ local function refreshAll()
 	syncLibraryCursor()
 end
 
--- TAB 1: COMBAT (Aimbot + Silent Aim / Desync Ragebot / Head Prone + Triggerbot/NoSpread/ESP)
+-- TAB 1: COMBAT
 local sAimbot = makeSec(pCombat, "SecAimbot", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.28, 0))
 addToggle(sAimbot, "TeamCheck", "TeamCheck")
 addToggle(sAimbot, "Aimbot", "Aimbot")
@@ -2149,7 +2161,7 @@ addDropdown(sVisR, "ResMode", "ResMode", function() return {"Native", "16:9", "4
 addSlider(sVisR, "ResScale", "ResScale", 50, 100, 5, "%", applyResolution)
 addToggle(sVisR, "Scanlines", "Scanlines", applyResolution)
 
--- TAB 5: SETTINGS, CONFIG JSON & MANUAL ANTI-CHEAT TOGGLE
+-- TAB 5: SETTINGS, CONFIG JSON & KICK/BAN GUARD
 local sCfg = makeSec(pSettings, "SecConfig", UDim2.fromScale(0, 0), UDim2.new(0.49, 0, 0.34, 0))
 addInput(sCfg, "ConfigName", "ConfigName")
 addDropdown(sCfg, "ConfigDrop", "SelectedConfig", function()
@@ -2591,24 +2603,28 @@ RunService.RenderStepped:Connect(function(dt: number)
 			end
 		end
 
-		-- 상대방 머리 위에 누워서 공격 (Head Prone Attack)
+		desyncPhase += dt * 22
+		spinAngle += dt * math.max(Config.SpinSpeed or 40, 15)
+		local amp = Config.DesyncPower or 5.0
+		local dx = math.cos(desyncPhase) * amp
+		local dz = math.sin(desyncPhase) * amp
+		local dy = math.sin(desyncPhase * 2) * (amp * 0.3)
+
+		-- 적 머리 위 TP + 디싱크 오프셋
 		if Config.HeadProneAttack and bestTgt then
 			local refPart = bestTgt.head or bestTgt.root
-			local abovePos = refPart.Position + Vector3.new(0, Config.HeadProneHeight or 3.2, 0)
-			spinAngle += dt * math.max(Config.SpinSpeed or 35, 10)
+			local abovePos = refPart.Position + Vector3.new(0, Config.HeadProneHeight or 3.5, 0)
+			if Config.DesyncRagebot then
+				abovePos += Vector3.new(dx * 0.45, dy * 0.25, dz * 0.45)
+			end
 			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = CFrame.new(abovePos) * CFrame.Angles(0, spinAngle, math.rad(90))
+			root.CFrame = CFrame.lookAt(abovePos, refPart.Position) * CFrame.Angles(0, spinAngle, 0)
 		elseif Config.DesyncRagebot then
-			-- 디싱크 레이지봇 (Desync Ragebot): 위치 오프셋 흔들기 + 고속 회전
-			desyncPhase += dt * 18
-			spinAngle += dt * math.max(Config.SpinSpeed or 35, 25)
-			local amp = Config.DesyncPower or 4.5
-			local dx = math.cos(desyncPhase) * amp
-			local dz = math.sin(desyncPhase) * amp
-			local dy = math.sin(desyncPhase * 2) * (amp * 0.35)
-			root.CFrame = CFrame.new(root.Position + Vector3.new(dx, dy, dz) * math.clamp(dt * 12, 0.1, 1)) * CFrame.Angles(0, spinAngle, 0)
+			-- 디싱크 레이지봇: 위치 오프셋 흔들기 + 회전
+			local basePos = root.Position + Vector3.new(dx, dy, dz) * math.clamp(dt * 14, 0.12, 1)
+			root.AssemblyLinearVelocity = Vector3.new(dx * 2, 0, dz * 2)
+			root.CFrame = CFrame.new(basePos) * CFrame.Angles(0, spinAngle, 0)
 		elseif Config.Spinbot and not Config.Fly then
-			spinAngle += dt * Config.SpinSpeed
 			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
 		end
 
@@ -2645,7 +2661,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 
 		local triggerAllowed = Config.Triggerbot and (not Config.TriggerRmbOnly or rmbHeld)
-		if (triggerAllowed or Config.HeadProneAttack or Config.DesyncRagebot) and triggerCool <= 0 and not Config.MenuOpen and char then
+		if (triggerAllowed or Config.HeadProneAttack or Config.DesyncRagebot or Config.AutoFire) and triggerCool <= 0 and not Config.MenuOpen and char then
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
 				triggerCool = math.max(Config.TriggerDelay or 0.02, 0.01)
@@ -2656,7 +2672,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		if Config.AutoFire and autoFireCool <= 0 and char then
 			local tool = char:FindFirstChildOfClass("Tool")
 			if tool then
-				autoFireCool = 0.14
+				autoFireCool = 0.12
 				fireEquippedTool(char)
 			end
 		end
